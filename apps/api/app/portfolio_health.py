@@ -15,7 +15,6 @@ from app.ingest.scheme_master import SchemeMaster
 OVERLAP_FLAG_PCT = 30.0
 STOCK_FLAG_PCT = 15.0
 SECTOR_FLAG_PCT = 30.0
-MAX_POSITIONS = 200
 
 
 @dataclass(frozen=True)
@@ -156,8 +155,6 @@ def portfolio_health(
 def _parse_positions(body: object) -> list[HealthPosition]:
     if not isinstance(body, dict) or not isinstance(body.get("positions"), list):
         raise ValueError("positions required")
-    if len(body["positions"]) > MAX_POSITIONS:
-        raise ValueError(f"at most {MAX_POSITIONS} positions are supported")
     out: list[HealthPosition] = []
     for raw in body["positions"]:
         if not isinstance(raw, dict):

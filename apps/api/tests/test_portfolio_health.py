@@ -314,7 +314,7 @@ def test_health_preserves_same_isin_name_aliases(db, client, master):
     assert hdfc["fundPct"] == pytest.approx(20.0)
 
 
-def test_health_rejects_too_many_positions(client):
+def test_health_accepts_large_position_lists(client):
     positions = [
         {
             "instrumentId": f"mf:{index}",
@@ -329,7 +329,7 @@ def test_health_rejects_too_many_positions(client):
 
     res = client.post("/api/portfolio/health", json={"positions": positions})
 
-    assert res.status_code == 422
+    assert res.status_code == 200
 
 
 def test_health_excludes_money_market_instruments(db, client, master):
