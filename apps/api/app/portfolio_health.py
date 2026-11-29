@@ -214,37 +214,18 @@ def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
     return registry
 
 
-FIXED_INCOME_MARKERS = (
-    "government security",
-    "government bond",
-    "treasury bill",
-    "t-bill",
-    "g-sec",
-    "gsec",
-    "gilt",
-    "bond",
-    "debenture",
-    "treps",
-    "reverse repo",
-)
-
-
 def _is_equity_holding(row: sqlite3.Row) -> bool:
     asset = (row["asset_class"] or "").strip().lower()
     if asset:
         return asset == "equity"
     name = (row["instrument_name"] or "").casefold()
-    return not any(marker in name for marker in FIXED_INCOME_MARKERS)
+    tokens = set(re.findall(r"[a-z0-9]+", name))
+    word_markers = {"bond", "debenture", "gilt", "gsec", "treps"}
+    phrase_markers = ("government security", "government bond", "treasury bill", "t-bill", "g-sec", "reverse repo")
+    return not (tokens & word_markers or any(marker in name for marker in phrase_markers))
 
 
-def _sector_totals(conn: sqlite3.Connection, scheme_code: str) -> dict[str, float]:
-    as_of_row = conn.execute(
-        "SELECT MAX(as_of) AS as_of FROM mixes WHERE scheme_code = ? AND kind = 'sector'",
-        (scheme_code,),
-    ).fetchone()
-    as_of = as_of_row["as_of"] if as_of_row is not None else None
-    if not as_of:
-        return {}
+def _sector_totals(conn: sqlite3.Connection, scheme_code: str, as_of: str) -> dict[str, float]:
     rows = conn.execute(
         "SELECT label, weight_pct FROM mixes WHERE scheme_code = ? AND kind = 'sector' AND as_of = ?",
         (scheme_code, as_of),
@@ -292,7 +273,7 @@ def _fund_positions(
                 "position": position,
                 "rows": rows,
                 "asOf": as_of,
-                "sectorTotals": _sector_totals(conn, position.scheme_code),
+                "sectorTotals": _sector_totals(conn, position.scheme_code, as_of),
             }
         )
 
@@ -322,7 +303,7 @@ def _fund_positions(
             if sector:
                 row_sectors.setdefault(key, sector)
                 security_sectors.setdefault(key, sector)
-        if weights:
+        if weights or candidate["sectorTotals"]:
             funds.append(
                 {
                     "position": candidate["position"],

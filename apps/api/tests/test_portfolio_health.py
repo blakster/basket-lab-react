@@ -254,3 +254,31 @@ def test_health_rekeys_weights_after_later_alias_rows(db, client, master):
 
     assert len(body["stockExposures"]) == 1
     assert body["stockExposures"][0]["portfolioPct"] == pytest.approx(40.0)
+
+
+def test_health_keeps_stock_names_containing_bond(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "Bondada Engineering", None, "Industrials", None, None, 50.0),
+    )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()[:1]}).json()
+
+    assert body["stockExposures"][0]["name"] == "Bondada Engineering"
+
+
+def test_health_uses_sector_breakdown_without_stock_rows(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "TREPS", "cash", None, None, None, 100.0),
+    )
+    db.execute(
+        "INSERT INTO mixes (as_of, scheme_code, kind, label, weight_pct) VALUES (?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", "sector", "Financial", 80.0),
+    )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()[:1]}).json()
+
+    assert body["sectorExposures"][0]["portfolioPct"] == pytest.approx(32.0)
