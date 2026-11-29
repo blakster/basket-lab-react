@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, Plus, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -434,6 +434,7 @@ export function PortfolioWorkspace() {
     queryKey: ["portfolio-health", healthPositions, healthEnsureQuery.dataUpdatedAt],
     queryFn: () => postPortfolioHealth(healthPositions),
     enabled: healthPositions.length > 0 && filingsReady && !derived?.navLoading,
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });

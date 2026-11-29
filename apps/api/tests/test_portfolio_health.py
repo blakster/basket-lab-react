@@ -330,6 +330,31 @@ def test_health_accepts_large_position_lists(client):
     res = client.post("/api/portfolio/health", json={"positions": positions})
 
     assert res.status_code == 200
+    assert res.json()["coverage"]["mfTotal"] == 201
+
+
+def test_health_unions_aliases_for_isinless_stock_rows(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "Housing Development Finance Corporation Bank", "equity", "Financial", None, None, 50.0),
+    )
+    db.commit()
+    positions = [_positions()[0]] + [
+        {
+            "instrumentId": "stock-a",
+            "kind": "stock",
+            "name": name,
+            "isin": None,
+            "schemeCode": None,
+            "portfolioPct": 5.0,
+        }
+        for name in ("HDFC Bank Limited", "Housing Development Finance Corporation Bank")
+    ]
+
+    body = client.post("/api/portfolio/health", json={"positions": positions}).json()
+
+    assert len(body["stockExposures"]) == 1
+    assert body["stockExposures"][0]["portfolioPct"] == pytest.approx(30.0)
 
 
 def test_health_excludes_money_market_instruments(db, client, master):

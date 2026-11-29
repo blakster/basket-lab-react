@@ -44,6 +44,18 @@ class SecurityRegistry:
         for key in keys[1:]:
             self._union(first, key)
 
+    def add_all(self, isin: str | None, names: list[str] | tuple[str, ...]) -> None:
+        keys: list[str] = []
+        for name in names:
+            keys.extend(self._alias_keys(isin, name))
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            return
+        for key in keys:
+            self._parent.setdefault(key, key)
+        for key in keys[1:]:
+            self._union(keys[0], key)
+
     def key_for(self, isin: str | None, name: str | None) -> str | None:
         keys = self._alias_keys(isin, name)
         if not keys:
@@ -216,8 +228,7 @@ def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
 def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
     registry = SecurityRegistry()
     for position in positions:
-        for alias in position.name_aliases or (position.name,):
-            registry.add(position.isin, alias)
+        registry.add_all(position.isin, position.name_aliases or (position.name,))
     return registry
 
 
