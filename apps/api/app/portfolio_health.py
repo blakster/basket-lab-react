@@ -220,12 +220,19 @@ def _is_equity_holding(row: sqlite3.Row) -> bool:
         return asset == "equity"
     name = (row["instrument_name"] or "").casefold()
     tokens = set(re.findall(r"[a-z0-9]+", name))
-    word_markers = {"bond", "debenture", "gilt", "gsec", "treps"}
+    word_markers = {"bond", "bonds", "debenture", "debentures", "gilt", "gilts", "gsec", "treps"}
     phrase_markers = ("government security", "government bond", "treasury bill", "t-bill", "g-sec", "reverse repo")
     return not (tokens & word_markers or any(marker in name for marker in phrase_markers))
 
 
-def _sector_totals(conn: sqlite3.Connection, scheme_code: str, as_of: str) -> dict[str, float]:
+def _sector_totals(conn: sqlite3.Connection, scheme_code: str) -> tuple[str | None, dict[str, float]]:
+    as_of_row = conn.execute(
+        "SELECT MAX(as_of) AS as_of FROM mixes WHERE scheme_code = ? AND kind = 'sector'",
+        (scheme_code,),
+    ).fetchone()
+    as_of = as_of_row["as_of"] if as_of_row is not None else None
+    if not as_of:
+        return None, {}
     rows = conn.execute(
         "SELECT label, weight_pct FROM mixes WHERE scheme_code = ? AND kind = 'sector' AND as_of = ?",
         (scheme_code, as_of),
@@ -239,7 +246,7 @@ def _sector_totals(conn: sqlite3.Connection, scheme_code: str, as_of: str) -> di
         key = label.casefold()
         labels.setdefault(key, label)
         totals[key] += float(row["weight_pct"])
-    return {labels[key]: weight for key, weight in totals.items()}
+    return as_of, {labels[key]: weight for key, weight in totals.items()}
 
 
 def _fund_positions(
@@ -268,12 +275,13 @@ def _fund_positions(
             """,
             (position.scheme_code, as_of),
         ).fetchall()
+        mix_as_of, sector_totals = _sector_totals(conn, position.scheme_code)
         candidates.append(
             {
                 "position": position,
                 "rows": rows,
                 "asOf": as_of,
-                "sectorTotals": _sector_totals(conn, position.scheme_code, as_of),
+                "sectorTotals": sector_totals if mix_as_of and mix_as_of >= as_of else {},
             }
         )
 
