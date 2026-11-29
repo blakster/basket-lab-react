@@ -1,0 +1,172 @@
+import pytest
+
+from app.ingest.scheme_master import SchemeMaster
+from app.main import app
+
+
+@pytest.fixture
+def master(monkeypatch):
+    rows = [
+        {
+            "scheme_code": "FLEXA",
+            "scheme_name": "Example Flexi Cap Fund A Direct Growth",
+            "isin": "INF00000000A",
+            "category": "Equity Scheme - Flexi Cap Fund",
+            "category_sub": "Flexi Cap Fund",
+        },
+        {
+            "scheme_code": "FLEXB",
+            "scheme_name": "Example Flexi Cap Fund B Direct Growth",
+            "isin": "INF00000000B",
+            "category": "Equity Scheme - Flexi Cap Fund",
+            "category_sub": "Flexi Cap Fund",
+        },
+    ]
+    master = SchemeMaster.from_rows(rows)
+    monkeypatch.setattr(app.state, "scheme_master", master, raising=False)
+    return master
+
+
+def _positions():
+    return [
+        {
+            "instrumentId": "amfi:FLEXA",
+            "kind": "mf",
+            "name": "Example Flexi Cap Fund A Direct Growth",
+            "isin": "INF00000000A",
+            "schemeCode": "FLEXA",
+            "portfolioPct": 40.0,
+        },
+        {
+            "instrumentId": "amfi:FLEXB",
+            "kind": "mf",
+            "name": "Example Flexi Cap Fund B Direct Growth",
+            "isin": "INF00000000B",
+            "schemeCode": "FLEXB",
+            "portfolioPct": 30.0,
+        },
+        {
+            "instrumentId": "isin:INE040A01034",
+            "kind": "stock",
+            "name": "HDFC Bank Limited Equity Shares",
+            "isin": "INE040A01034",
+            "symbol": "HDFCBANK",
+            "schemeCode": None,
+            "portfolioPct": 20.0,
+        },
+    ]
+
+
+def _insert_holdings(db):
+    rows = [
+        ("2026-09-30", "FLEXA", "INE040A01034", "HDFC Bank", "equity", "Financial", "large", 60.0),
+        ("2026-09-30", "FLEXA", "INE002A01018", "Reliance Industries", "equity", "Energy", "large", 10.0),
+        ("2026-09-30", "FLEXB", "INE040A01034", "HDFC Bank", "equity", "Financial", "large", 50.0),
+        ("2026-09-30", "FLEXB", "INE002A01018", "Reliance Industries", "equity", "Energy", "large", 20.0),
+    ]
+    for as_of, scheme, isin, name, asset, sector, mcap, weight in rows:
+        db.execute(
+            "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+            (as_of, scheme, isin, name, asset, sector, None, mcap, weight),
+        )
+    db.commit()
+
+
+def test_health_counts_direct_stocks_in_overlap_concentration_and_categories(
+    db, client, master
+):
+    _insert_holdings(db)
+
+    res = client.post("/api/portfolio/health", json={"positions": _positions()})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["coverage"] == {
+        "mfTotal": 2,
+        "mfWithFilings": 2,
+        "directStockTotal": 1,
+        "directStockWithSector": 1,
+    }
+
+    overlap = body["overlaps"][0]
+    assert overlap["fundAId"] == "amfi:FLEXA"
+    assert overlap["fundBId"] == "amfi:FLEXB"
+    assert overlap["pct"] == pytest.approx(60.0)
+    assert overlap["holdings"][0]["name"] == "HDFC Bank"
+    assert overlap["holdings"][0]["minWeight"] == pytest.approx(50.0)
+
+    hdfc = next(row for row in body["stockExposures"] if row["name"] == "HDFC Bank")
+    assert hdfc["portfolioPct"] == pytest.approx(59.0)
+    assert hdfc["directPct"] == pytest.approx(20.0)
+    assert hdfc["fundPct"] == pytest.approx(39.0)
+    assert hdfc["sector"] == "Financial"
+
+    financial = body["sectorExposures"][0]
+    assert financial["label"] == "Financial"
+    assert financial["portfolioPct"] == pytest.approx(59.0)
+    assert financial["directPct"] == pytest.approx(20.0)
+    assert financial["fundPct"] == pytest.approx(39.0)
+
+    category = body["duplicateCategories"][0]
+    assert category["category"] == "Flexi Cap Fund"
+    assert category["portfolioPct"] == pytest.approx(70.0)
+    assert [fund["instrumentId"] for fund in category["funds"]] == [
+        "amfi:FLEXA",
+        "amfi:FLEXB",
+    ]
+
+    assert {flag["kind"] for flag in body["flags"]} == {
+        "overlap",
+        "stock",
+        "sector",
+        "category",
+    }
+    assert body["thresholds"] == {"overlap": 30.0, "stock": 15.0, "sector": 30.0}
+
+
+def test_health_matches_direct_stock_names_to_filing_names(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "HDFC Bank Ltd", "equity", "Financial Services", None, "large", 50.0),
+    )
+    db.commit()
+    positions = _positions()[:1] + [
+        {
+            "instrumentId": "isin:INE040A01034",
+            "kind": "stock",
+            "name": "HDFC Bank Limited",
+            "isin": "INE040A01034",
+            "symbol": "HDFCBANK",
+            "schemeCode": None,
+            "portfolioPct": 10.0,
+        }
+    ]
+
+    body = client.post("/api/portfolio/health", json={"positions": positions}).json()
+
+    hdfc = body["stockExposures"][0]
+    assert hdfc["portfolioPct"] == pytest.approx(30.0)
+    assert hdfc["directPct"] == pytest.approx(10.0)
+    assert hdfc["fundPct"] == pytest.approx(20.0)
+    assert hdfc["sector"] == "Financial Services"
+
+
+def test_health_reports_missing_filings_without_inventing_overlap(db, client, master):
+    res = client.post(
+        "/api/portfolio/health",
+        json={"positions": _positions()[:2]},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["coverage"]["mfWithFilings"] == 0
+    assert body["overlaps"] == []
+    assert body["duplicateCategories"][0]["category"] == "Flexi Cap Fund"
+    assert not any(flag["kind"] == "overlap" for flag in body["flags"])
+
+
+def test_health_rejects_invalid_positions(client):
+    res = client.post("/api/portfolio/health", json={"positions": [{"kind": "mf"}]})
+
+    assert res.status_code == 422
+    assert res.json()["detail"]

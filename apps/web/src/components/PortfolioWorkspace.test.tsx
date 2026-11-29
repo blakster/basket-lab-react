@@ -5,9 +5,10 @@ import { LabProvider, useLab } from "../state/LabContext";
 import { ThemeProvider } from "../state/ThemeContext";
 import { PortfolioWorkspace } from "./PortfolioWorkspace";
 
-const { getPortfolioMock, postCommissionCheckMock, ensureFilingsMock, loadPortfolioNavMock } = vi.hoisted(() => ({
+const { getPortfolioMock, postCommissionCheckMock, postPortfolioHealthMock, ensureFilingsMock, loadPortfolioNavMock } = vi.hoisted(() => ({
   getPortfolioMock: vi.fn(),
   postCommissionCheckMock: vi.fn(),
+  postPortfolioHealthMock: vi.fn(),
   ensureFilingsMock: vi.fn(),
   loadPortfolioNavMock: vi.fn(),
 }));
@@ -34,6 +35,7 @@ vi.mock("../lib/api/portfolio", async (importOriginal) => {
     ...actual,
     getPortfolio: (...args: unknown[]) => getPortfolioMock(...args),
     postCommissionCheck: (...args: unknown[]) => postCommissionCheckMock(...args),
+    postPortfolioHealth: (...args: unknown[]) => postPortfolioHealthMock(...args),
   };
 });
 
@@ -75,6 +77,15 @@ describe("PortfolioWorkspace commission check", () => {
           value: 10_000,
         },
       ],
+    });
+    postPortfolioHealthMock.mockResolvedValue({
+      coverage: { mfTotal: 0, mfWithFilings: 0, directStockTotal: 0, directStockWithSector: 0 },
+      thresholds: { overlap: 30, stock: 15, sector: 30 },
+      flags: [],
+      overlaps: [],
+      stockExposures: [],
+      sectorExposures: [],
+      duplicateCategories: [],
     });
     postCommissionCheckMock.mockResolvedValue({
       rows: [
@@ -212,7 +223,89 @@ describe("PortfolioWorkspace commission check", () => {
     expect(screen.queryByText(/Statement price:/)).not.toBeInTheDocument();
   });
 
-  it("first Health check click opens the newly saved portfolio basket in Insights", async () => {
+  it("shows health flags across mutual funds and direct stocks", async () => {
+    getPortfolioMock.mockResolvedValue({
+      accounts: [{ id: "cdsl:one", provider: "cdsl", label: "Example demat" }],
+      instruments: [
+        {
+          id: "amfi:FLEXA",
+          kind: "mf",
+          name: "Example Flexi Cap Fund A Direct Growth",
+          isin: "INF00000000A",
+          schemeCode: "FLEXA",
+        },
+        {
+          id: "isin:INE040A01034",
+          kind: "stock",
+          name: "HDFC Bank Limited Equity Shares",
+          isin: "INE040A01034",
+          schemeCode: null,
+          symbol: "HDFCBANK",
+        },
+      ],
+      transactions: [],
+      snapshots: [
+        { date: "2026-10-31", accountId: "cdsl:one", instrumentId: "amfi:FLEXA", units: 50.5, value: 1010 },
+        { date: "2026-10-31", accountId: "cdsl:one", instrumentId: "isin:INE040A01034", units: 10, value: 1000 },
+      ],
+    });
+    postPortfolioHealthMock.mockResolvedValue({
+      coverage: { mfTotal: 1, mfWithFilings: 1, directStockTotal: 1, directStockWithSector: 1 },
+      thresholds: { overlap: 30, stock: 15, sector: 30 },
+      flags: [
+        { kind: "stock", text: "HDFC Bank is 59.0% of the portfolio" },
+        { kind: "category", text: "2 Flexi Cap Fund funds hold 70.0% of the portfolio" },
+      ],
+      overlaps: [
+        {
+          fundAId: "amfi:FLEXA",
+          fundAName: "Example Flexi Cap Fund A Direct Growth",
+          fundBId: "amfi:FLEXB",
+          fundBName: "Example Flexi Cap Fund B Direct Growth",
+          portfolioPct: 70,
+          pct: 60,
+          holdings: [{ name: "HDFC Bank", weightA: 60, weightB: 50, minWeight: 50 }],
+        },
+      ],
+      stockExposures: [
+        { key: "i:INE040A01034", name: "HDFC Bank", portfolioPct: 59, directPct: 20, fundPct: 39, sector: "Financial" },
+      ],
+      sectorExposures: [
+        { label: "Financial", portfolioPct: 59, directPct: 20, fundPct: 39 },
+      ],
+      duplicateCategories: [
+        {
+          category: "Flexi Cap Fund",
+          portfolioPct: 70,
+          funds: [
+            { instrumentId: "amfi:FLEXA", name: "Example Flexi Cap Fund A Direct Growth", portfolioPct: 40 },
+            { instrumentId: "amfi:FLEXB", name: "Example Flexi Cap Fund B Direct Growth", portfolioPct: 30 },
+          ],
+        },
+      ],
+    });
+
+    renderWorkspace();
+
+    expect(await screen.findByRole("heading", { name: "Health check" })).toBeInTheDocument();
+    expect(await screen.findByText("HDFC Bank is 59.0% of the portfolio")).toBeInTheDocument();
+    expect(screen.getByText("2 Flexi Cap Fund funds hold 70.0% of the portfolio")).toBeInTheDocument();
+    expect(screen.getByText("Fund overlap")).toBeInTheDocument();
+    expect(screen.getAllByText(/Example Flexi Cap Fund A/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Shared: HDFC Bank")).toBeInTheDocument();
+    expect(screen.getAllByText("20.0% direct + 39.0% via funds")).toHaveLength(2);
+    expect(screen.getByText("Flexi Cap Fund")).toBeInTheDocument();
+    expect(screen.getByText(/1\/1 funds have filings/)).toBeInTheDocument();
+
+    expect(postPortfolioHealthMock).toHaveBeenCalled();
+    const positions = postPortfolioHealthMock.mock.calls[0][0];
+    const mf = positions.find((p: { instrumentId: string }) => p.instrumentId === "amfi:FLEXA");
+    const stock = positions.find((p: { instrumentId: string }) => p.instrumentId === "isin:INE040A01034");
+    expect(mf.portfolioPct).toBeCloseTo(50.2488, 3);
+    expect(stock.portfolioPct).toBeCloseTo(49.7512, 3);
+  });
+
+  it("first Analyze in Insights click opens the newly saved portfolio basket in Insights", async () => {
     getPortfolioMock.mockResolvedValue({
       accounts: [{ id: "cams:1", provider: "cams", label: "CAMS · 1" }],
       instruments: [
@@ -254,7 +347,7 @@ describe("PortfolioWorkspace commission check", () => {
         </LabProvider>
       </ThemeProvider>,
     );
-    const btn = await screen.findByRole("button", { name: /health check/i });
+    const btn = await screen.findByRole("button", { name: /analyze in insights/i });
     fireEvent.click(btn);
     expect(api.current?.workspace).toBe("insights");
     expect(api.current?.insightsBasketId).toBe("portfolio-mirror");

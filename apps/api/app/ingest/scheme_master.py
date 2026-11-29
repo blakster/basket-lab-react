@@ -35,6 +35,8 @@ class SchemeRow:
     scheme_option: str = ""
     is_active: bool = True
     isin2: str = ""
+    category: str = ""
+    category_sub: str = ""
 
 
 class SchemeMaster:
@@ -85,6 +87,8 @@ class SchemeMaster:
                     scheme_option=str(item.get("scheme_option") or "").strip(),
                     is_active=active,
                     isin2=isin2,
+                    category=str(item.get("category") or "").strip(),
+                    category_sub=str(item.get("category_sub") or "").strip(),
                 )
             )
         return cls(rows)

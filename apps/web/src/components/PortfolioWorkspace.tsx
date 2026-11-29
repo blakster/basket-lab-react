@@ -15,8 +15,11 @@ import {
   deleteManualTransaction,
   getPortfolio,
   postCommissionCheck,
+  postPortfolioHealth,
+  type PortfolioHealthPosition,
   type PortfolioTransaction,
 } from "../lib/api/portfolio";
+import { ensureFilings } from "../lib/api/insights";
 import { formatCompactInr, formatInr } from "../lib/format";
 import { summarizeCommission, valuesForCommission } from "../lib/portfolio/commission";
 import {
@@ -39,6 +42,7 @@ import { CasImportDialog } from "./CasImportDialog";
 import { CommissionCheck } from "./CommissionCheck";
 import { GrowthPathChart } from "./LabPlots";
 import { ManualTransactionDialog } from "./ManualTransactionDialog";
+import { PortfolioHealth } from "./PortfolioHealth";
 
 function formatPct(n: number | null): string {
   if (n === null || !Number.isFinite(n)) return "—";
@@ -385,6 +389,51 @@ export function PortfolioWorkspace() {
     };
   }, [data, model, navQuery.data, navQuery.isLoading, commissionQuery.data, today]);
 
+  const healthPositions = useMemo<PortfolioHealthPosition[]>(() => {
+    if (!derived) return [];
+    const totalValue = derived.rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
+    if (totalValue <= 0) return [];
+    return derived.rows.flatMap((row) => {
+      const instrument = row.instrument;
+      if (!instrument || row.value <= 0) return [];
+      return [
+        {
+          instrumentId: instrument.id,
+          kind: instrument.kind,
+          name: instrument.name,
+          isin: instrument.isin,
+          schemeCode: instrument.schemeCode,
+          portfolioPct: (row.value / totalValue) * 100,
+        },
+      ];
+    });
+  }, [derived]);
+  const healthSchemeCodes = useMemo(
+    () => [
+      ...new Set(
+        healthPositions
+          .filter((position) => position.kind === "mf" && position.schemeCode)
+          .map((position) => position.schemeCode!),
+      ),
+    ],
+    [healthPositions],
+  );
+  const healthEnsureQuery = useQuery({
+    queryKey: ["portfolio-health-ensure", healthSchemeCodes],
+    queryFn: () => ensureFilings(healthSchemeCodes),
+    enabled: healthSchemeCodes.length > 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const filingsReady =
+    healthSchemeCodes.length === 0 || healthEnsureQuery.isSuccess || healthEnsureQuery.isError;
+  const healthQuery = useQuery({
+    queryKey: ["portfolio-health", healthPositions],
+    queryFn: () => postPortfolioHealth(healthPositions),
+    enabled: healthPositions.length > 0 && filingsReady,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
   if (portfolioQuery.isLoading) {
     return <p className="insight-empty" role="status">Loading portfolio…</p>;
   }
@@ -438,7 +487,7 @@ export function PortfolioWorkspace() {
         <div className="portfolio-header-actions">
           {lab && mfHoldingsForBasket.length > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={handleAnalyzeInInsights}>
-              Health check
+              Analyze in Insights
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </Button>
           )}
@@ -538,6 +587,15 @@ export function PortfolioWorkspace() {
               <span className="kpi-sub">Money-weighted, all cashflows</span>
             </div>
           </div>
+
+          {healthPositions.length > 0 && (
+            <PortfolioHealth
+              health={healthQuery.data}
+              loading={!filingsReady || healthQuery.isLoading}
+              error={healthQuery.isError}
+              refreshing={healthEnsureQuery.isFetching}
+            />
+          )}
 
           {derived.navLoading && (
             <p className="insight-empty" role="status">
