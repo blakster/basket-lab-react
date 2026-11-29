@@ -391,7 +391,7 @@ export function PortfolioWorkspace() {
 
   const healthPositions = useMemo<PortfolioHealthPosition[]>(() => {
     if (!derived) return [];
-    const hasUnvaluedHolding = derived.rows.some((row) => row.heldUnits !== 0 && row.value <= 0);
+    const hasUnvaluedHolding = derived.rows.some((row) => row.heldUnits > 0 && row.value <= 0);
     if (hasUnvaluedHolding) return [];
     const totalValue = derived.rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
     if (totalValue <= 0) return [];
