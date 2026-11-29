@@ -595,7 +595,7 @@ export function PortfolioWorkspace() {
           {healthPositions.length > 0 && (
             <PortfolioHealth
               health={healthQuery.data}
-              loading={!filingsReady || derived.navLoading || healthQuery.isLoading}
+              loading={!filingsReady || derived.navLoading || healthQuery.isLoading || healthQuery.isPlaceholderData}
               error={healthQuery.isError}
               refreshing={healthEnsureQuery.isFetching}
             />
