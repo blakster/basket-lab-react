@@ -154,6 +154,7 @@ export function PortfolioHealth({
             Thresholds: overlap {pct(health.thresholds.overlap)}, single stock{" "}
             {pct(health.thresholds.stock)}, sector {pct(health.thresholds.sector)}.{" "}
             {health.coverage.mfWithFilings}/{health.coverage.mfTotal} funds have filings
+            {health.asOf ? ` as of ${health.asOf}` : ""}
             {health.coverage.directStockTotal > 0
               ? `; sector known for ${health.coverage.directStockWithSector}/${health.coverage.directStockTotal} direct stocks`
               : ""}

@@ -129,8 +129,9 @@ def portfolio_health(
         for position in direct_stocks
         if sectors.get(registry.key_for(position.isin, position.name))
     )
+    filing_as_of = max((str(fund["asOf"]) for fund in funds), default=None)
     return {
-        "asOf": _latest_as_of(conn),
+        "asOf": filing_as_of,
         "coverage": {
             "mfTotal": sum(1 for p in positions if p.kind == "mf" and p.portfolio_pct > 0),
             "mfWithFilings": len(funds),
@@ -191,11 +192,6 @@ def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
     for position in positions:
         registry.add(position.isin, position.name)
     return registry
-
-
-def _latest_as_of(conn: sqlite3.Connection) -> str | None:
-    row = conn.execute("SELECT MAX(as_of) AS as_of FROM holdings").fetchone()
-    return row["as_of"] if row is not None else None
 
 
 def _fund_positions(

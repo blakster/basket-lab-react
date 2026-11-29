@@ -81,6 +81,7 @@ def test_health_counts_direct_stocks_in_overlap_concentration_and_categories(
 
     assert res.status_code == 200
     body = res.json()
+    assert body["asOf"] == "2026-09-30"
     assert body["coverage"] == {
         "mfTotal": 2,
         "mfWithFilings": 2,
