@@ -249,12 +249,14 @@ describe("PortfolioWorkspace commission check", () => {
         { date: "2026-10-31", accountId: "cdsl:one", instrumentId: "isin:INE040A01034", units: 10, value: 1000 },
       ],
     });
+    // Display fixture values are arbitrary; this test verifies rendering and the
+    // submitted positions, not backend health arithmetic.
     postPortfolioHealthMock.mockResolvedValue({
       coverage: { mfTotal: 1, mfWithFilings: 1, directStockTotal: 1, directStockWithSector: 1 },
       thresholds: { overlap: 30, stock: 15, sector: 30 },
       flags: [
         { kind: "stock", text: "HDFC Bank is 59.0% of the portfolio" },
-        { kind: "category", text: "2 Flexi Cap Fund funds hold 70.0% of the portfolio" },
+        { kind: "category", text: "2 Flexi Cap Fund schemes hold 70.0% of the portfolio" },
       ],
       overlaps: [
         {
@@ -289,7 +291,7 @@ describe("PortfolioWorkspace commission check", () => {
 
     expect(await screen.findByRole("heading", { name: "Health check" })).toBeInTheDocument();
     expect(await screen.findByText("HDFC Bank is 59.0% of the portfolio")).toBeInTheDocument();
-    expect(screen.getByText("2 Flexi Cap Fund funds hold 70.0% of the portfolio")).toBeInTheDocument();
+    expect(screen.getByText("2 Flexi Cap Fund schemes hold 70.0% of the portfolio")).toBeInTheDocument();
     expect(screen.getByText("Fund overlap")).toBeInTheDocument();
     expect(screen.getAllByText(/Example Flexi Cap Fund A/).length).toBeGreaterThan(0);
     expect(screen.getByText("Shared: HDFC Bank")).toBeInTheDocument();

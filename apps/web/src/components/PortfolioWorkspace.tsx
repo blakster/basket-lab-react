@@ -391,6 +391,8 @@ export function PortfolioWorkspace() {
 
   const healthPositions = useMemo<PortfolioHealthPosition[]>(() => {
     if (!derived) return [];
+    const hasUnvaluedHolding = derived.rows.some((row) => row.heldUnits !== 0 && row.value <= 0);
+    if (hasUnvaluedHolding) return [];
     const totalValue = derived.rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
     if (totalValue <= 0) return [];
     return derived.rows.flatMap((row) => {
@@ -415,22 +417,22 @@ export function PortfolioWorkspace() {
           .filter((position) => position.kind === "mf" && position.schemeCode)
           .map((position) => position.schemeCode!),
       ),
-    ],
+    ].sort(),
     [healthPositions],
   );
   const healthEnsureQuery = useQuery({
     queryKey: ["portfolio-health-ensure", healthSchemeCodes],
     queryFn: () => ensureFilings(healthSchemeCodes),
     enabled: healthSchemeCodes.length > 0,
-    staleTime: Infinity,
-    retry: false,
+    staleTime: 60 * 1000,
+    retry: 1,
   });
   const filingsReady =
     healthSchemeCodes.length === 0 || healthEnsureQuery.isSuccess || healthEnsureQuery.isError;
   const healthQuery = useQuery({
-    queryKey: ["portfolio-health", healthPositions],
+    queryKey: ["portfolio-health", healthPositions, healthEnsureQuery.dataUpdatedAt],
     queryFn: () => postPortfolioHealth(healthPositions),
-    enabled: healthPositions.length > 0 && filingsReady,
+    enabled: healthPositions.length > 0 && filingsReady && !derived?.navLoading,
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
@@ -591,7 +593,7 @@ export function PortfolioWorkspace() {
           {healthPositions.length > 0 && (
             <PortfolioHealth
               health={healthQuery.data}
-              loading={!filingsReady || healthQuery.isLoading}
+              loading={!filingsReady || derived.navLoading || healthQuery.isLoading}
               error={healthQuery.isError}
               refreshing={healthEnsureQuery.isFetching}
             />

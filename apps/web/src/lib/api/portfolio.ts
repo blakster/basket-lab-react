@@ -107,6 +107,7 @@ export type PortfolioHealthOverlap = {
   fundBId: string;
   fundBName: string;
   portfolioPct: number;
+  /** Sum of per-holding minimum weights, as a share of each fund's own holdings. */
   pct: number;
   holdings: {
     name: string;

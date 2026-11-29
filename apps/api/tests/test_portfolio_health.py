@@ -217,6 +217,7 @@ def test_health_merges_duplicate_ids_for_one_scheme(db, client, master):
     assert body["overlaps"] == []
     assert body["duplicateCategories"] == []
     assert body["coverage"]["mfTotal"] == 1
+    assert body["stockExposures"][0]["fundPct"] == pytest.approx(30.0)
 
 
 def test_health_uses_one_sector_per_stock_when_labels_differ(db, client, master):
@@ -278,3 +279,91 @@ def test_health_uses_sector_breakdown_without_stock_rows(db, client, master):
     body = client.post("/api/portfolio/health", json={"positions": _positions()[:1]}).json()
 
     assert body["sectorExposures"][0]["portfolioPct"] == pytest.approx(32.0)
+
+
+def test_health_preserves_same_isin_name_aliases(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "Housing Development Finance Corporation Bank", "equity", "Financial", None, None, 50.0),
+    )
+    db.commit()
+    positions = [
+        _positions()[0],
+        {
+            "instrumentId": "stock-a",
+            "kind": "stock",
+            "name": "HDFC Bank Limited",
+            "isin": "INE040A01034",
+            "schemeCode": None,
+            "portfolioPct": 6.0,
+        },
+        {
+            "instrumentId": "stock-b",
+            "kind": "stock",
+            "name": "Housing Development Finance Corporation Bank",
+            "isin": "INE040A01034",
+            "schemeCode": None,
+            "portfolioPct": 4.0,
+        },
+    ]
+
+    body = client.post("/api/portfolio/health", json={"positions": positions}).json()
+
+    hdfc = next(row for row in body["stockExposures"] if row["directPct"] > 0)
+    assert hdfc["directPct"] == pytest.approx(10.0)
+    assert hdfc["fundPct"] == pytest.approx(20.0)
+
+
+def test_health_rejects_too_many_positions(client):
+    positions = [
+        {
+            "instrumentId": f"mf:{index}",
+            "kind": "mf",
+            "name": f"Example Fund {index}",
+            "isin": None,
+            "schemeCode": f"F{index}",
+            "portfolioPct": 0.1,
+        }
+        for index in range(201)
+    ]
+
+    res = client.post("/api/portfolio/health", json={"positions": positions})
+
+    assert res.status_code == 422
+
+
+def test_health_excludes_money_market_instruments(db, client, master):
+    for name in ("ABC Commercial Paper", "ABC Bank Certificate of Deposit"):
+        db.execute(
+            "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+            ("2026-09-30", "FLEXA", None, name, None, "Financial", None, None, 40.0),
+        )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()[:1]}).json()
+
+    assert body["stockExposures"] == []
+    assert body["coverage"]["mfWithFilings"] == 1
+
+
+def test_health_asof_uses_holdings_date_when_mix_is_newer(db, client, master):
+    _insert_holdings(db)
+    db.execute(
+        "INSERT INTO mixes (as_of, scheme_code, kind, label, weight_pct) VALUES (?,?,?,?,?)",
+        ("2026-10-31", "FLEXA", "sector", "Financial", 80.0),
+    )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()}).json()
+
+    assert body["asOf"] == "2026-09-30"
+
+
+def test_health_category_flag_avoids_repeated_fund_word(db, client, master):
+    _insert_holdings(db)
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()}).json()
+
+    assert "2 Flexi Cap Fund schemes hold 70.0% of the portfolio" in {
+        flag["text"] for flag in body["flags"]
+    }

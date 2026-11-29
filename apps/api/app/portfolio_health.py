@@ -15,6 +15,7 @@ from app.ingest.scheme_master import SchemeMaster
 OVERLAP_FLAG_PCT = 30.0
 STOCK_FLAG_PCT = 15.0
 SECTOR_FLAG_PCT = 30.0
+MAX_POSITIONS = 200
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class HealthPosition:
     isin: str | None
     scheme_code: str | None
     portfolio_pct: float
+    name_aliases: tuple[str, ...] = ()
 
 
 class SecurityRegistry:
@@ -154,6 +156,8 @@ def portfolio_health(
 def _parse_positions(body: object) -> list[HealthPosition]:
     if not isinstance(body, dict) or not isinstance(body.get("positions"), list):
         raise ValueError("positions required")
+    if len(body["positions"]) > MAX_POSITIONS:
+        raise ValueError(f"at most {MAX_POSITIONS} positions are supported")
     out: list[HealthPosition] = []
     for raw in body["positions"]:
         if not isinstance(raw, dict):
@@ -182,6 +186,7 @@ def _parse_positions(body: object) -> list[HealthPosition]:
                 isin=isin,
                 scheme_code=scheme,
                 portfolio_pct=pct,
+                name_aliases=(name,),
             )
         )
     return out
@@ -203,6 +208,7 @@ def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
             merged[key] = replace(
                 existing,
                 portfolio_pct=existing.portfolio_pct + position.portfolio_pct,
+                name_aliases=tuple(dict.fromkeys(existing.name_aliases + position.name_aliases)),
             )
     return list(merged.values())
 
@@ -210,7 +216,8 @@ def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
 def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
     registry = SecurityRegistry()
     for position in positions:
-        registry.add(position.isin, position.name)
+        for alias in position.name_aliases or (position.name,):
+            registry.add(position.isin, alias)
     return registry
 
 
@@ -221,7 +228,16 @@ def _is_equity_holding(row: sqlite3.Row) -> bool:
     name = (row["instrument_name"] or "").casefold()
     tokens = set(re.findall(r"[a-z0-9]+", name))
     word_markers = {"bond", "bonds", "debenture", "debentures", "gilt", "gilts", "gsec", "treps"}
-    phrase_markers = ("government security", "government bond", "treasury bill", "t-bill", "g-sec", "reverse repo")
+    phrase_markers = (
+        "government security",
+        "government bond",
+        "treasury bill",
+        "t-bill",
+        "g-sec",
+        "reverse repo",
+        "commercial paper",
+        "certificate of deposit",
+    )
     return not (tokens & word_markers or any(marker in name for marker in phrase_markers))
 
 
@@ -285,7 +301,7 @@ def _fund_positions(
             {
                 "position": position,
                 "rows": rows,
-                "asOf": max(filter(None, [holdings_as_of, mix_as_of])),
+                "asOf": holdings_as_of or mix_as_of,
                 "sectorTotals": sector_totals if use_sector_totals else {},
             }
         )
@@ -316,17 +332,16 @@ def _fund_positions(
             if sector:
                 row_sectors.setdefault(key, sector)
                 security_sectors.setdefault(key, sector)
-        if weights or candidate["sectorTotals"]:
-            funds.append(
-                {
-                    "position": candidate["position"],
-                    "weights": dict(weights),
-                    "names": names,
-                    "sectors": row_sectors,
-                    "sectorTotals": candidate["sectorTotals"],
-                    "asOf": candidate["asOf"],
-                }
-            )
+        funds.append(
+            {
+                "position": candidate["position"],
+                "weights": dict(weights),
+                "names": names,
+                "sectors": row_sectors,
+                "sectorTotals": candidate["sectorTotals"],
+                "asOf": candidate["asOf"],
+            }
+        )
     return funds
 
 
@@ -545,11 +560,12 @@ def _flags(
                 }
             )
     for row in categories:
+        noun = "schemes" if row["category"].casefold().endswith("fund") else "funds"
         flags.append(
             {
                 "kind": "category",
                 "text": (
-                    f"{len(row['funds'])} {row['category']} funds hold "
+                    f"{len(row['funds'])} {row['category']} {noun} hold "
                     f"{row['portfolioPct']:.1f}% of the portfolio"
                 ),
             }

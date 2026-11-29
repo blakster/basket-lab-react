@@ -73,6 +73,10 @@ def get_portfolio(request: Request):
     return portfolio(request.app.state.db, _scheme_master(request.app))
 
 
+def _run_portfolio_health(app: FastAPI, body: object):
+    return portfolio_health(app.state.db, body, _scheme_master(app))
+
+
 def _run_commission_check(app: FastAPI, instrument_ids: object):
     cache_conn = None
     cache_path = getattr(app.state, "cache_db_path", None)
@@ -122,10 +126,9 @@ async def post_portfolio_health(request: Request):
         body = None
     try:
         return await run_in_threadpool(
-            portfolio_health,
-            request.app.state.db,
+            _run_portfolio_health,
+            request.app,
             body,
-            _scheme_master(request.app),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -37,7 +37,7 @@ export function PortfolioHealth({
             and direct stocks.
           </p>
         </div>
-        {health && (
+        {health && !error && (
           <span className="portfolio-health-count">
             {health.flags.length === 0
               ? "No flags"
@@ -52,7 +52,7 @@ export function PortfolioHealth({
         </p>
       ) : error || !health ? (
         <p className="insight-empty" role="alert">
-          Health check unavailable. Check that the API is running.
+          Health check unavailable. Try again later.
         </p>
       ) : (
         <>
@@ -153,8 +153,9 @@ export function PortfolioHealth({
           <p className="portfolio-health-note">
             Thresholds: overlap {pct(health.thresholds.overlap)}, single stock{" "}
             {pct(health.thresholds.stock)}, sector {pct(health.thresholds.sector)}.{" "}
-            {health.coverage.mfWithFilings}/{health.coverage.mfTotal} funds have filings
-            {health.asOf ? ` as of ${health.asOf}` : ""}
+            {health.coverage.mfTotal > 0
+              ? `${health.coverage.mfWithFilings}/${health.coverage.mfTotal} funds have filings${health.asOf ? ` as of ${health.asOf}` : ""}`
+              : "No mutual fund positions"}
             {health.coverage.directStockTotal > 0
               ? `; sector known for ${health.coverage.directStockWithSector}/${health.coverage.directStockTotal} direct stocks`
               : ""}
