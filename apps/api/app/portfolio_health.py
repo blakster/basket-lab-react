@@ -190,7 +190,9 @@ def _parse_positions(body: object) -> list[HealthPosition]:
 
 
 def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
-    merged: dict[str, HealthPosition] = {}
+    first: dict[str, HealthPosition] = {}
+    totals: dict[str, float] = defaultdict(float)
+    aliases: dict[str, list[str]] = defaultdict(list)
     for position in positions:
         if position.kind == "mf" and position.scheme_code:
             key = f"mf:{position.scheme_code}"
@@ -198,16 +200,17 @@ def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
             key = f"stock:{position.isin}"
         else:
             key = f"{position.kind}:{position.instrument_id}"
-        existing = merged.get(key)
-        if existing is None:
-            merged[key] = position
-        else:
-            merged[key] = replace(
-                existing,
-                portfolio_pct=existing.portfolio_pct + position.portfolio_pct,
-                name_aliases=tuple(dict.fromkeys(existing.name_aliases + position.name_aliases)),
-            )
-    return list(merged.values())
+        first.setdefault(key, position)
+        totals[key] += position.portfolio_pct
+        aliases[key].extend(position.name_aliases or (position.name,))
+    return [
+        replace(
+            first[key],
+            portfolio_pct=totals[key],
+            name_aliases=tuple(dict.fromkeys(aliases[key])),
+        )
+        for key in first
+    ]
 
 
 def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
