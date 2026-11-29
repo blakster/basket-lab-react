@@ -270,10 +270,6 @@ def test_health_keeps_stock_names_containing_bond(db, client, master):
 
 def test_health_uses_sector_breakdown_without_stock_rows(db, client, master):
     db.execute(
-        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
-        ("2026-09-30", "FLEXA", None, "TREPS", "cash", None, None, None, 100.0),
-    )
-    db.execute(
         "INSERT INTO mixes (as_of, scheme_code, kind, label, weight_pct) VALUES (?,?,?,?,?)",
         ("2026-09-30", "FLEXA", "sector", "Financial", 80.0),
     )

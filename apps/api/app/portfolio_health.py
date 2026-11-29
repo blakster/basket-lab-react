@@ -264,24 +264,29 @@ def _fund_positions(
             "SELECT MAX(as_of) AS as_of FROM holdings WHERE scheme_code = ?",
             (position.scheme_code,),
         ).fetchone()
-        as_of = as_of_row["as_of"] if as_of_row is not None else None
-        if not as_of:
-            continue
-        rows = conn.execute(
-            """
-            SELECT isin, instrument_name, asset_class, sector, weight_pct
-            FROM holdings
-            WHERE scheme_code = ? AND as_of = ?
-            """,
-            (position.scheme_code, as_of),
-        ).fetchall()
+        holdings_as_of = as_of_row["as_of"] if as_of_row is not None else None
         mix_as_of, sector_totals = _sector_totals(conn, position.scheme_code)
+        if not holdings_as_of and not mix_as_of:
+            continue
+        rows = []
+        if holdings_as_of:
+            rows = conn.execute(
+                """
+                SELECT isin, instrument_name, asset_class, sector, weight_pct
+                FROM holdings
+                WHERE scheme_code = ? AND as_of = ?
+                """,
+                (position.scheme_code, holdings_as_of),
+            ).fetchall()
+        use_sector_totals = bool(
+            mix_as_of and (not holdings_as_of or mix_as_of >= holdings_as_of),
+        )
         candidates.append(
             {
                 "position": position,
                 "rows": rows,
-                "asOf": as_of,
-                "sectorTotals": sector_totals if mix_as_of and mix_as_of >= as_of else {},
+                "asOf": max(filter(None, [holdings_as_of, mix_as_of])),
+                "sectorTotals": sector_totals if use_sector_totals else {},
             }
         )
 
