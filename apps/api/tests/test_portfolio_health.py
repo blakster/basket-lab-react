@@ -171,3 +171,86 @@ def test_health_rejects_invalid_positions(client):
 
     assert res.status_code == 422
     assert res.json()["detail"]
+
+
+def test_health_uses_reported_sector_totals(db, client, master):
+    _insert_holdings(db)
+    db.execute(
+        "INSERT INTO mixes (as_of, scheme_code, kind, label, weight_pct) VALUES (?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", "sector", "Financial", 80.0),
+    )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()}).json()
+
+    financial = next(row for row in body["sectorExposures"] if row["label"] == "Financial")
+    assert financial["portfolioPct"] == pytest.approx(20.0 + 32.0 + 15.0)
+
+
+def test_health_excludes_government_bonds_from_stock_exposure(db, client, master):
+    db.execute(
+        "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("2026-09-30", "FLEXA", None, "7.10% Government Bond 2034", None, None, None, None, 90.0),
+    )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()[:1]}).json()
+
+    assert body["stockExposures"] == []
+
+
+def test_health_merges_duplicate_ids_for_one_scheme(db, client, master):
+    _insert_holdings(db)
+    positions = _positions()[:1] + [
+        {
+            "instrumentId": "isin:INF00000000A",
+            "kind": "mf",
+            "name": "Example Flexi Cap Fund A Direct Growth",
+            "isin": "INF00000000A",
+            "schemeCode": "FLEXA",
+            "portfolioPct": 10.0,
+        }
+    ]
+
+    body = client.post("/api/portfolio/health", json={"positions": positions}).json()
+
+    assert body["overlaps"] == []
+    assert body["duplicateCategories"] == []
+    assert body["coverage"]["mfTotal"] == 1
+
+
+def test_health_uses_one_sector_per_stock_when_labels_differ(db, client, master):
+    rows = [
+        ("FLEXA", "INE040A01034", "HDFC Bank", "Financial", 50.0),
+        ("FLEXB", "INE040A01034", "HDFC Bank", "Banks", 50.0),
+    ]
+    for scheme, isin, name, sector, weight in rows:
+        db.execute(
+            "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+            ("2026-09-30", scheme, isin, name, "equity", sector, None, "large", weight),
+        )
+    db.commit()
+
+    body = client.post("/api/portfolio/health", json={"positions": _positions()[:2]}).json()
+
+    assert len(body["sectorExposures"]) == 1
+    assert body["sectorExposures"][0]["portfolioPct"] == pytest.approx(35.0)
+
+
+def test_health_rekeys_weights_after_later_alias_rows(db, client, master):
+    rows = [
+        (None, "HDFC Bk", 50.0),
+        ("INE040A01034", "HDFC Bk", 0.0),
+    ]
+    for isin, name, weight in rows:
+        db.execute(
+            "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+            ("2026-09-30", "FLEXA", isin, name, None, "Financial", None, None, weight),
+        )
+    db.commit()
+    positions = [_positions()[0], _positions()[2]]
+
+    body = client.post("/api/portfolio/health", json={"positions": positions}).json()
+
+    assert len(body["stockExposures"]) == 1
+    assert body["stockExposures"][0]["portfolioPct"] == pytest.approx(40.0)

@@ -6,7 +6,7 @@ import math
 import re
 import sqlite3
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 from typing import Any
 
@@ -108,7 +108,7 @@ def portfolio_health(
     body: object,
     master: SchemeMaster | None,
 ) -> dict[str, Any]:
-    positions = _parse_positions(body)
+    positions = _merge_positions(_parse_positions(body))
     registry = _security_registry(positions)
     names: dict[str, str] = {}
     sectors: dict[str, str] = {}
@@ -187,11 +187,78 @@ def _parse_positions(body: object) -> list[HealthPosition]:
     return out
 
 
+def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
+    merged: dict[str, HealthPosition] = {}
+    for position in positions:
+        if position.kind == "mf" and position.scheme_code:
+            key = f"mf:{position.scheme_code}"
+        elif position.kind == "stock" and position.isin:
+            key = f"stock:{position.isin}"
+        else:
+            key = f"{position.kind}:{position.instrument_id}"
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = position
+        else:
+            merged[key] = replace(
+                existing,
+                portfolio_pct=existing.portfolio_pct + position.portfolio_pct,
+            )
+    return list(merged.values())
+
+
 def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
     registry = SecurityRegistry()
     for position in positions:
         registry.add(position.isin, position.name)
     return registry
+
+
+FIXED_INCOME_MARKERS = (
+    "government security",
+    "government bond",
+    "treasury bill",
+    "t-bill",
+    "g-sec",
+    "gsec",
+    "gilt",
+    "bond",
+    "debenture",
+    "treps",
+    "reverse repo",
+)
+
+
+def _is_equity_holding(row: sqlite3.Row) -> bool:
+    asset = (row["asset_class"] or "").strip().lower()
+    if asset:
+        return asset == "equity"
+    name = (row["instrument_name"] or "").casefold()
+    return not any(marker in name for marker in FIXED_INCOME_MARKERS)
+
+
+def _sector_totals(conn: sqlite3.Connection, scheme_code: str) -> dict[str, float]:
+    as_of_row = conn.execute(
+        "SELECT MAX(as_of) AS as_of FROM mixes WHERE scheme_code = ? AND kind = 'sector'",
+        (scheme_code,),
+    ).fetchone()
+    as_of = as_of_row["as_of"] if as_of_row is not None else None
+    if not as_of:
+        return {}
+    rows = conn.execute(
+        "SELECT label, weight_pct FROM mixes WHERE scheme_code = ? AND kind = 'sector' AND as_of = ?",
+        (scheme_code, as_of),
+    ).fetchall()
+    totals: dict[str, float] = defaultdict(float)
+    labels: dict[str, str] = {}
+    for row in rows:
+        label = (row["label"] or "").strip()
+        if not label:
+            continue
+        key = label.casefold()
+        labels.setdefault(key, label)
+        totals[key] += float(row["weight_pct"])
+    return {labels[key]: weight for key, weight in totals.items()}
 
 
 def _fund_positions(
@@ -201,7 +268,7 @@ def _fund_positions(
     security_names: dict[str, str],
     security_sectors: dict[str, str],
 ) -> list[dict[str, Any]]:
-    funds: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     for position in positions:
         if position.kind != "mf" or position.portfolio_pct <= 0 or not position.scheme_code:
             continue
@@ -220,14 +287,30 @@ def _fund_positions(
             """,
             (position.scheme_code, as_of),
         ).fetchall()
+        candidates.append(
+            {
+                "position": position,
+                "rows": rows,
+                "asOf": as_of,
+                "sectorTotals": _sector_totals(conn, position.scheme_code),
+            }
+        )
+
+    # Aliases can be completed by a later filing, so union every row before
+    # bucketing weights. Otherwise one security can survive under two keys.
+    for candidate in candidates:
+        for row in candidate["rows"]:
+            if _is_equity_holding(row):
+                registry.add(row["isin"], row["instrument_name"])
+
+    funds: list[dict[str, Any]] = []
+    for candidate in candidates:
         weights: dict[str, float] = defaultdict(float)
         names: dict[str, str] = {}
         row_sectors: dict[str, str] = {}
-        for row in rows:
-            asset = (row["asset_class"] or "").strip().lower()
-            if asset and asset != "equity":
+        for row in candidate["rows"]:
+            if not _is_equity_holding(row):
                 continue
-            registry.add(row["isin"], row["instrument_name"])
             key = registry.key_for(row["isin"], row["instrument_name"])
             if key is None:
                 continue
@@ -242,11 +325,12 @@ def _fund_positions(
         if weights:
             funds.append(
                 {
-                    "position": position,
+                    "position": candidate["position"],
                     "weights": dict(weights),
                     "names": names,
                     "sectors": row_sectors,
-                    "asOf": as_of,
+                    "sectorTotals": candidate["sectorTotals"],
+                    "asOf": candidate["asOf"],
                 }
             )
     return funds
@@ -353,10 +437,15 @@ def _sector_exposures(
 
     for fund in funds:
         position: HealthPosition = fund["position"]
-        for key, weight in fund["weights"].items():
-            sector = fund["sectors"].get(key) or sectors.get(key)
-            if not sector:
-                continue
+        if fund["sectorTotals"]:
+            weighted_sectors = fund["sectorTotals"].items()
+        else:
+            weighted_sectors = (
+                (sectors[key], weight)
+                for key, weight in fund["weights"].items()
+                if key in sectors
+            )
+        for sector, weight in weighted_sectors:
             label_key = sector.casefold()
             labels.setdefault(label_key, sector)
             acc[label_key]["fund"] += position.portfolio_pct * weight / 100.0
