@@ -24,6 +24,7 @@ from app.portfolio import (
     portfolio,
 )
 from app.portfolio_commission import commission_check
+from app.portfolio_health import portfolio_health
 
 # apps/api/app/main.py → repo root / data / basket.sqlite
 DB_PATH = Path(__file__).resolve().parents[3] / "data" / "basket.sqlite"
@@ -72,6 +73,10 @@ def get_portfolio(request: Request):
     return portfolio(request.app.state.db, _scheme_master(request.app))
 
 
+def _run_portfolio_health(app: FastAPI, body: object):
+    return portfolio_health(app.state.db, body, _scheme_master(app))
+
+
 def _run_commission_check(app: FastAPI, instrument_ids: object):
     cache_conn = None
     cache_path = getattr(app.state, "cache_db_path", None)
@@ -106,6 +111,24 @@ async def post_portfolio_commission_check(request: Request):
             _run_commission_check,
             request.app,
             instrument_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/portfolio/health")
+async def post_portfolio_health(request: Request):
+    if not request.headers.get("content-type", "").lower().startswith("application/json"):
+        raise HTTPException(status_code=415, detail="Expected application/json.")
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    try:
+        return await run_in_threadpool(
+            _run_portfolio_health,
+            request.app,
+            body,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -87,6 +87,82 @@ export type CommissionCheckResponse = {
   rows: CommissionCheckRow[];
 };
 
+export type PortfolioHealthPosition = {
+  instrumentId: string;
+  kind: string;
+  name: string;
+  isin: string | null;
+  schemeCode: string | null;
+  portfolioPct: number;
+};
+
+export type PortfolioHealthFlag = {
+  kind: "overlap" | "stock" | "sector" | "category";
+  text: string;
+};
+
+export type PortfolioHealthOverlap = {
+  fundAId: string;
+  fundAName: string;
+  fundBId: string;
+  fundBName: string;
+  portfolioPct: number;
+  /** Sum of per-holding minimum weights, as a share of each fund's own holdings. */
+  pct: number;
+  holdings: {
+    name: string;
+    weightA: number;
+    weightB: number;
+    minWeight: number;
+  }[];
+};
+
+export type PortfolioHealthStock = {
+  key: string;
+  name: string;
+  portfolioPct: number;
+  directPct: number;
+  fundPct: number;
+  sector: string | null;
+};
+
+export type PortfolioHealthSector = {
+  label: string;
+  portfolioPct: number;
+  directPct: number;
+  fundPct: number;
+};
+
+export type PortfolioHealthCategory = {
+  category: string;
+  portfolioPct: number;
+  funds: {
+    instrumentId: string;
+    name: string;
+    portfolioPct: number;
+  }[];
+};
+
+export type PortfolioHealthResponse = {
+  asOf: string | null;
+  coverage: {
+    mfTotal: number;
+    mfWithFilings: number;
+    directStockTotal: number;
+    directStockWithSector: number;
+  };
+  thresholds: {
+    overlap: number;
+    stock: number;
+    sector: number;
+  };
+  flags: PortfolioHealthFlag[];
+  overlaps: PortfolioHealthOverlap[];
+  stockExposures: PortfolioHealthStock[];
+  sectorExposures: PortfolioHealthSector[];
+  duplicateCategories: PortfolioHealthCategory[];
+};
+
 export type CasImportResult = {
   importId: string;
   accountsInserted: number;
@@ -126,6 +202,18 @@ export async function postCommissionCheck(
     }),
   );
   return { rows: responses.flatMap((response) => response.rows) };
+}
+
+export async function postPortfolioHealth(
+  positions: PortfolioHealthPosition[],
+): Promise<PortfolioHealthResponse> {
+  const res = await fetch("/api/portfolio/health", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ positions }),
+  });
+  if (!res.ok) throw await apiError(res, "Portfolio health unavailable");
+  return (await res.json()) as PortfolioHealthResponse;
 }
 
 export const CAS_FILE_REJECT_MESSAGE =

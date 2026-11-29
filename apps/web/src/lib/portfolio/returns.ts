@@ -28,7 +28,7 @@ export type PortfolioTotals = {
 export const OPENING_TOLERANCE = 0.05;
 // Float sums of fractional units (0.3 − 0.1 − 0.2) land within 1e-16 of zero;
 // only a clearly negative balance means unknown purchases.
-const UNIT_EPSILON = 1e-6;
+export const UNIT_EPSILON = 1e-6;
 
 export type HoldingCoverage = { heldUnits: number; covered: boolean };
 
