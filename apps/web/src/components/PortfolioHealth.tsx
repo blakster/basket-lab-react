@@ -37,7 +37,7 @@ export function PortfolioHealth({
             and direct stocks.
           </p>
         </div>
-        {health && !error && (
+        {health && !error && !loading && (
           <span className="portfolio-health-count">
             {health.flags.length === 0
               ? "No flags"
