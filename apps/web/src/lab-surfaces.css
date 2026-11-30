@@ -1534,6 +1534,12 @@ button.basket-check[data-state="checked"] {
   gap: 0.25rem;
 }
 
+@media (max-width: 800px) {
+  .insights-nav {
+    top: 6.25rem;
+  }
+}
+
 .insights-nav-dot {
   display: none;
 }
@@ -1722,11 +1728,18 @@ button.basket-check[data-state="checked"] {
   flex-direction: column;
   gap: 0;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   background: var(--overlay-surface);
   border: 0;
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-modal);
+}
+
+.basket-editor > .dialog-sheet-body {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 .editor-header {
@@ -1850,7 +1863,8 @@ button.basket-check[data-state="checked"] {
 .editor-fund-code {
   display: block;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
   color: var(--ink-10);
   margin-top: 1px;
 }
@@ -2309,10 +2323,20 @@ button.basket-check[data-state="checked"] {
     transform: none !important;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
     border-top: var(--hairline) solid var(--line);
-    padding-bottom: max(20px, env(safe-area-inset-bottom));
-    overflow: visible;
-    touch-action: none;
-    user-select: none;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    overflow: visible !important;
+  }
+
+  .dialog-content > .dialog-sheet-body {
+    max-height: calc(100dvh - env(safe-area-inset-top) - 36px);
+    overflow-y: auto;
+    touch-action: pan-y;
+    border-top-left-radius: calc(var(--radius-sheet) - 0.5px);
+    border-top-right-radius: calc(var(--radius-sheet) - 0.5px);
+  }
+
+  .basket-editor > .dialog-sheet-body {
+    overflow: hidden;
   }
 
   .dialog-content::after {
@@ -2351,7 +2375,14 @@ button.basket-check[data-state="checked"] {
     border: 0;
     background: transparent;
     cursor: pointer;
+    touch-action: none;
+    user-select: none;
     z-index: 10;
+  }
+
+  .editor-header,
+  .dialog-header-band {
+    touch-action: none;
   }
 
   .dialog-sheet-pill {

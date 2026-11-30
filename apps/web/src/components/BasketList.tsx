@@ -95,7 +95,10 @@ export function BasketList() {
       <div className="basket-list-header">
         <div className="basket-list-title-wrap">
           <h2>Baskets</h2>
-          <Badge variant="default" className="basket-count-badge">
+          <Badge
+            variant="default"
+            className="basket-count-badge h-6 px-2.5 text-[length:var(--text-body)] leading-6"
+          >
             {activeCount} of {baskets.length} active
           </Badge>
         </div>

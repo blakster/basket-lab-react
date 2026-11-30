@@ -11,7 +11,7 @@ export const GAIN_LIGHT = "#1E623B";
 export const LOSS_LIGHT = "#B33A2B";
 
 export const PAPER_DARK = "#080807";
-export const PAPER_DEEP_DARK = "#111110";
+export const PAPER_DEEP_DARK = "#222221";
 export const PAPER_WELL_DARK = "#191918";
 export const INK_DARK = "#EEEEEC";
 export const INK_SOFT_DARK = "#B5B3AD";

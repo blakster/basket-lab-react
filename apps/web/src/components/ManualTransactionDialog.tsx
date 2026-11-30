@@ -311,7 +311,7 @@ export function ManualTransactionDialog({ open, onOpenChange }: Props) {
             )}
           </div>
 
-          <div className="manual-kind tactile-segmented" role="group" aria-label="Transaction type">
+          <div className="tactile-segmented" role="group" aria-label="Transaction type">
             {(["buy", "sell"] as const).map((option) => (
               <button
                 key={option}

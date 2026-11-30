@@ -19,11 +19,11 @@ const buttonVariants = cva(
           "border-0 bg-[var(--control-bg)] text-[var(--ink-12)] shadow-[var(--shadow-button)] hover:bg-[var(--control-hover)]",
         ghost:
           "bg-transparent text-[var(--ink-11)] shadow-none hover:bg-[var(--row-hover)] hover:text-[var(--ink-12)] disabled:opacity-40",
-        link: "bg-transparent text-[var(--ink-12)] shadow-none underline-offset-4 hover:underline active:scale-100",
+        link: "bg-transparent text-[var(--ink-12)] shadow-none underline-offset-4 hover:underline active:not-disabled:scale-100! active:not-disabled:transform-none!",
       },
       size: {
         default: "h-[var(--control-h)] px-3.5 has-[>svg]:pl-3",
-        xs: "h-[var(--control-h-inline)] gap-1 rounded-[var(--radius-control)] px-2.5 text-xs has-[>svg]:pl-2 [&_svg:not([class*='size-'])]:size-3 touch-target",
+        xs: "h-[var(--control-h-inline)] gap-1 rounded-[var(--radius-control)] px-2.5 text-xs has-[>svg]:pl-2 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-[var(--control-h-compact)] gap-1.5 px-3 has-[>svg]:pl-2.5",
         lg: "h-[var(--control-h)] px-4 has-[>svg]:pl-3.5",
         icon: "size-[var(--control-h)] active:not-disabled:scale-[0.94] touch-target",

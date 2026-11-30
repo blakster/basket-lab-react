@@ -36,7 +36,7 @@ function ToggleGroup({
       data-spacing={spacing}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
-        "group/toggle-group inline-flex w-fit items-center gap-[2px] rounded-full p-[3px]",
+        "group/toggle-group inline-flex w-fit items-center gap-[--spacing(var(--gap))] rounded-full p-[3px]",
         className
       )}
       {...props}

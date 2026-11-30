@@ -11,8 +11,11 @@ body {
   min-height: 100%;
   background: var(--ground);
   color: var(--ink-12);
-  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
+}
+
+body:has([data-slot="dialog-overlay"][data-state="open"]) {
+  overscroll-behavior: none;
 }
 
 html {
