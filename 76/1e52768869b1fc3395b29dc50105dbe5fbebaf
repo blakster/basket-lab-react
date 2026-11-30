@@ -1,0 +1,11 @@
+apps/web/src/state/persistence.invariant.test.ts
+  ai_agent 127-152
+apps/web/src/state/basketStore.ts
+  ai_agent 12,48-63,66-68,70-74,76,78-82,96-98,100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "761e52768869b1fc3395b29dc50105dbe5fbebaf",
+  "prompts": {}
+}
