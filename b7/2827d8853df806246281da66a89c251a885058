@@ -1,0 +1,55 @@
+apps/api/tests/test_prop_cas_history.py
+  s_27fcd229ae7acb::t_a7f5bff36ff17d 538-546
+  s_27fcd229ae7acb::t_8b6ef0062d940b 19
+  s_27fcd229ae7acb::t_4993f73130d06e 95,243-244,293-294,517-518,547-548,551,555,557-559
+  s_27fcd229ae7acb::t_3dd9519a9b7497 151-152
+  s_27fcd229ae7acb::t_1f9d74667f79c0 55-56,121-125,142,201,238,252,284,466-467
+  s_27fcd229ae7acb::t_4d601650d5daa3 1,5-9,12-18,20-54,57-94,96-120,126-141,143-150,196-200,202,228-237,239-242,245-251,253-283,285-292,295-378,403-415,421,423-426,428-435,438-465,468-503,511-516,519-537,549-550,552-554,556,560-561
+  s_27fcd229ae7acb::t_943785406e262b 379-400
+  s_27fcd229ae7acb::t_af1903d140f8ca 153-166
+  s_27fcd229ae7acb::t_e43cc76f790000 401-402,436-437
+  s_27fcd229ae7acb::t_da02b48d83c351 2-4,10-11,167-195,203-227
+  s_27fcd229ae7acb::t_84cf7bdf3967f3 504-510
+  s_27fcd229ae7acb::t_1c632aa75c07c8 416-420,422,427
+apps/api/tests/test_prop_portfolio_health.py
+  s_27fcd229ae7acb::t_77e551ad40e778 1-6,8,10-163,166-240,243-268,302-317
+  s_27fcd229ae7acb::t_8b6ef0062d940b 9
+  s_27fcd229ae7acb::t_3cc4efbc414a09 164-165,241-242
+  s_27fcd229ae7acb::t_b38995dbb3eb95 7,269-301
+apps/api/tests/test_prop_ingest_history.py
+  s_27fcd229ae7acb::t_25319697d09f40 416-456,487
+  s_27fcd229ae7acb::t_88e7df6193501e 370-374
+  s_27fcd229ae7acb::t_206c0c75cde4a3 457-486
+  s_27fcd229ae7acb::t_e871239bf1f7c6 5,14,28,30-33,170-188
+  s_27fcd229ae7acb::t_92e3fdaef5eb3a 2-3,23,74-79,86-91,94-96,100-137
+  s_27fcd229ae7acb::t_5ea619d94ba4b8 97-99,167-168,256-268
+  s_27fcd229ae7acb::t_711dec08a4fd4b 298
+  s_27fcd229ae7acb::t_8b6ef0062d940b 29
+  s_27fcd229ae7acb::t_5f7e0c83ab4c48 304
+  s_27fcd229ae7acb::t_5d40b98f274af3 514-515
+  s_27fcd229ae7acb::t_9f6973c094d5a9 1,4,6-13,15-22,24-27,34-73,80-85,92-93,138-166,169,189-255,269-297,299-303,305-369,375-415,488-513,516-568
+apps/api/tests/test_prop_scheme_commission.py
+  s_27fcd229ae7acb::t_b519f0fd7310f6 16,130-169,171-177,266-278
+  s_27fcd229ae7acb::t_a8d38f5b3b6971 170,322
+  s_27fcd229ae7acb::t_ad0a0a7ad51626 47-48,242
+  s_27fcd229ae7acb::t_1f76fa0873f728 79
+  s_27fcd229ae7acb::t_7368d24babace2 218-220
+  s_27fcd229ae7acb::t_a47542c205b948 1-15,17-21,23-46,49-78,80-129,178-217,221-241,243-265,279-321,323-362
+  s_27fcd229ae7acb::t_8b6ef0062d940b 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b72827d8853df806246281da66a89c251a885058",
+  "prompts": {},
+  "sessions": {
+    "s_27fcd229ae7acb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d47-819d-74f9-ae52-5b04b119516c",
+        "model": "swe-2.1"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
