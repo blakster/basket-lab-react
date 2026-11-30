@@ -5,19 +5,20 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-[var(--r-btn)] border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex h-[var(--badge-h)] w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full border-0 px-2 text-xs leading-[var(--badge-h)] font-medium tabular-nums whitespace-nowrap transition-[color,background-color,box-shadow] duration-[var(--dur-hover)] ease-[var(--ease-out)] [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        default:
+          "bg-[var(--control-bg)] text-[var(--ink-11)] shadow-[var(--shadow-button)]",
         secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+          "bg-[var(--control-bg)] text-[var(--ink-11)] shadow-[var(--shadow-button)]",
         destructive:
-          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+          "bg-[var(--red-3)] text-[var(--red-11)] shadow-[var(--shadow-badge)]",
         outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+          "bg-[var(--control-bg)] text-[var(--ink-11)] shadow-[var(--shadow-button)]",
+        ghost: "bg-transparent text-[var(--ink-11)]",
+        link: "text-[var(--ink-12)] underline-offset-4 [a&]:hover:underline",
       },
     },
     defaultVariants: {

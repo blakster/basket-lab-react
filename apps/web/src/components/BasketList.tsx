@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import defaults from "../data/defaults.json";
@@ -94,9 +95,9 @@ export function BasketList() {
       <div className="basket-list-header">
         <div className="basket-list-title-wrap">
           <h2>Baskets</h2>
-          <span className="basket-count-badge">
+          <Badge variant="default" className="basket-count-badge">
             {activeCount} of {baskets.length} active
-          </span>
+          </Badge>
         </div>
         <div className="basket-list-actions">
           {confirmReset ? (
@@ -112,8 +113,8 @@ export function BasketList() {
               </Button>
               <Button
                 type="button"
+                variant="destructive"
                 size="sm"
-                className="inline-confirm-danger"
                 onClick={resetDefaults}
               >
                 Confirm reset
@@ -123,9 +124,9 @@ export function BasketList() {
             <Button
               ref={resetTriggerRef}
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="basket-reset text-[0.8125rem]"
+              className="basket-reset"
               onClick={() => setConfirmReset(true)}
             >
               Reset defaults
@@ -133,9 +134,9 @@ export function BasketList() {
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="default"
             size="sm"
-            className="basket-create border-0 bg-transparent px-3 py-[0.35rem] text-[0.8125rem]"
+            className="basket-create"
             onClick={createNew}
           >
             + New basket
@@ -153,7 +154,7 @@ export function BasketList() {
           return (
             <li
               key={basket.id}
-              className={`basket-card${basket.active ? " is-on" : " is-inactive"}`}
+              className={`basket-card surface-raised${basket.active ? " is-on" : " is-inactive"}`}
             >
               <span className="league-tick" aria-hidden="true" />
               <div className="basket-card-head">

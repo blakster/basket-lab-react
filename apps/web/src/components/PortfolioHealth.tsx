@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import type { PortfolioHealthResponse } from "../lib/api/portfolio";
 
 function pct(value: number): string {
@@ -28,7 +29,7 @@ export function PortfolioHealth({
   );
 
   return (
-    <section className="portfolio-health" aria-labelledby="portfolio-health-title">
+    <section className="portfolio-health surface-raised" aria-labelledby="portfolio-health-title">
       <div className="portfolio-health-head">
         <div>
           <h3 id="portfolio-health-title">Health check</h3>
@@ -38,11 +39,15 @@ export function PortfolioHealth({
           </p>
         </div>
         {health && !error && !loading && (
-          <span className="portfolio-health-count">
+          <Badge
+            variant={health.flags.length === 0 ? "default" : "destructive"}
+            className={`portfolio-health-count${health.flags.length === 0 ? " is-clear" : ""}`}
+          >
+            <span className="status-dot" aria-hidden="true" />
             {health.flags.length === 0
               ? "No flags"
               : `${health.flags.length} flag${health.flags.length === 1 ? "" : "s"}`}
-          </span>
+          </Badge>
         )}
       </div>
 

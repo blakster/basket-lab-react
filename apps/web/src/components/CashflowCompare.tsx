@@ -219,7 +219,7 @@ export function CashflowCompare() {
         />
       )}
       <div
-        className="table-scroll"
+        className="table-scroll surface-raised"
         role="tabpanel"
         id="cashflow-compare-panel"
         aria-labelledby={

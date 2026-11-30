@@ -9,11 +9,14 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--paper);
+  background: var(--ground);
+  color: var(--ink-12);
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 html {
-  scroll-padding-top: 4.25rem;
+  scroll-padding-top: 4.5rem;
 }
 
 body {
@@ -27,13 +30,39 @@ body {
 }
 
 ::selection {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--ink-12);
+  color: var(--ink-1);
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .touch-target {
+    position: relative;
+  }
+
+  .touch-target::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media screen and (max-width: 47.99rem) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  * {
+    scrollbar-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -33,7 +33,7 @@ function AmountInput() {
           value={draft}
           aria-invalid={settings.amount < 100}
           aria-describedby={settings.amount < 100 ? "amount-error" : undefined}
-          className="h-auto border-0 bg-transparent px-0 py-[0.2rem] min-w-[7rem] rounded-none text-left text-inherit shadow-none dark:bg-transparent focus-visible:border-0 focus-visible:ring-0"
+          className="amount-field-input"
           onFocus={(event) => {
             focusedRef.current = true;
             event.currentTarget.select();
@@ -71,7 +71,7 @@ export function InvestmentSettings() {
   const { settings, setSettings } = useLab();
 
   return (
-    <section className="investment-settings" aria-label="Investment settings">
+    <section className="investment-settings surface-raised" aria-label="Investment settings">
       <h2>Settings</h2>
       <Tabs
         value={settings.mode}
@@ -82,18 +82,18 @@ export function InvestmentSettings() {
         }}
       >
         <TabsList
-          className="h-auto gap-1 rounded-none bg-transparent p-0"
+          className="tactile-segmented h-auto rounded-full border-0 p-1"
           aria-label="Investment mode"
         >
           <TabsTrigger
             value="lumpsum"
-            className="rounded-[var(--r-btn)] px-2.5 py-1.5 data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground!"
+            className="tactile-segmented-item"
           >
             Lumpsum
           </TabsTrigger>
           <TabsTrigger
             value="sip"
-            className="rounded-[var(--r-btn)] px-2.5 py-1.5 data-[state=active]:bg-transparent! data-[state=active]:text-[var(--ink)]! data-[state=active]:shadow-[inset_0_-2px_0_var(--ink)]"
+            className="tactile-segmented-item"
           >
             SIP
           </TabsTrigger>
@@ -102,21 +102,21 @@ export function InvestmentSettings() {
       <AmountInput />
       <ToggleGroup
         type="single"
-        variant="outline"
-        spacing={1}
+        variant="default"
+        spacing={0}
         value={settings.period}
         onValueChange={(value) => {
           if (!value) return;
           setSettings({ ...settings, period: value as Period });
         }}
         aria-label="Period"
-        className="flex-wrap"
+        className="tactile-segmented period-toggle-group max-md:w-full max-md:justify-between"
       >
         {PERIODS.map((period) => (
           <ToggleGroupItem
             key={period}
             value={period}
-            className="rounded-none border-0 bg-transparent px-2.5 shadow-none data-[state=on]:bg-transparent! data-[state=on]:text-[var(--ink)]! data-[state=on]:shadow-[inset_0_-2px_0_var(--ink)]"
+            className="tactile-segmented-item max-md:flex-1 max-md:px-1.5 max-md:text-xs"
           >
             {period}
           </ToggleGroupItem>
@@ -124,12 +124,13 @@ export function InvestmentSettings() {
       </ToggleGroup>
       {settings.period === "Custom" && (
         <div className="custom-dates">
-          <label className="field">
+          <label className="field" htmlFor="custom-date-start">
             <span>Start</span>
             <Input
+              id="custom-date-start"
               type="date"
+              autoComplete="off"
               value={settings.customStart ?? ""}
-              className="rounded-[var(--r-sm)] border-0 bg-[var(--paper)] px-[0.65rem] py-[0.45rem] min-w-[8rem] shadow-[var(--shadow-border)]"
               onChange={(e) =>
                 setSettings({
                   ...settings,
@@ -138,12 +139,13 @@ export function InvestmentSettings() {
               }
             />
           </label>
-          <label className="field">
+          <label className="field" htmlFor="custom-date-end">
             <span>End</span>
             <Input
+              id="custom-date-end"
               type="date"
+              autoComplete="off"
               value={settings.customEnd ?? ""}
-              className="rounded-[var(--r-sm)] border-0 bg-[var(--paper)] px-[0.65rem] py-[0.45rem] min-w-[8rem] shadow-[var(--shadow-border)]"
               onChange={(e) =>
                 setSettings({
                   ...settings,

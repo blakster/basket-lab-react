@@ -61,7 +61,7 @@ export function BasketSwitch({
 
   return (
     <div
-      className="insights-switch"
+      className="insights-switch tactile-segmented"
       role="tablist"
       aria-label="Basket"
       ref={listRef}
@@ -79,7 +79,7 @@ export function BasketSwitch({
             aria-selected={basket.id === selectedId}
             aria-controls={panelId}
             tabIndex={i === tabbable ? 0 : -1}
-            className="insights-switch-item"
+            className="insights-switch-item tactile-segmented-item"
             onClick={() => onSelect(basket.id)}
           >
             {basket.name}

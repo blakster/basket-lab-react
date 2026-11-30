@@ -18,11 +18,11 @@ import {
   type MixSeries,
 } from "./chartFormat";
 
-const INK = "var(--ink)";
-const MUTED = "var(--ink-soft)";
-const GRID = "color-mix(in srgb, var(--ink) 12%, transparent)";
+const INK = "var(--ink-12)";
+const MUTED = "var(--ink-11)";
+const GRID = "color-mix(in srgb, var(--ink-12) 10%, transparent)";
 
-function tickStyle(size = 12) {
+function tickStyle(size = 11) {
   return { fill: MUTED, fontSize: size, fontFamily: "inherit" };
 }
 
@@ -50,7 +50,7 @@ function FrostTooltip({
     : payload;
   if (!rows.length) return null;
   return (
-    <div className="lab-tooltip">
+    <div className="lab-tooltip surface-overlay">
       <p className="lab-tooltip-label">
         {formatLabel ? formatLabel(String(label ?? "")) : String(label ?? "")}
       </p>
@@ -122,7 +122,7 @@ export function GrowthPathChart({
       <div className="lab-plot lab-plot--growth">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-            <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="0" />
+            <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="2 4" />
             <XAxis
               dataKey="date"
               tick={tickStyle()}
@@ -240,8 +240,9 @@ export function DrawdownLineChart({
               type="monotone"
               dataKey={worstKey}
               fill="var(--loss)"
-              fillOpacity={0.16}
+              fillOpacity={0.14}
               stroke="none"
+              isAnimationActive={false}
               connectNulls
               legendType="none"
               tooltipType="none"
@@ -257,6 +258,7 @@ export function DrawdownLineChart({
               strokeWidth={s.key === worstKey ? 2.2 : 1.4}
               dot={false}
               activeDot={{ r: 4, strokeWidth: 0 }}
+              isAnimationActive={false}
               connectNulls
             />
           ))}

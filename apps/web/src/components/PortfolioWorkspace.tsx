@@ -552,12 +552,12 @@ export function PortfolioWorkspace() {
       ) : (
         <>
           <div className="desk-kpis">
-            <div className="desk-kpi">
+            <div className="desk-kpi surface-raised">
               <span className="kpi-label">Current value</span>
               <span className="kpi-value">{formatInr(derived.totals.currentValue)}</span>
               <span className="kpi-sub">As of {derived.asOf}</span>
             </div>
-            <div className="desk-kpi">
+            <div className="desk-kpi surface-raised">
               <span className="kpi-label">Invested</span>
               <span className="kpi-value">
                 {derived.totals.invested === null ? "—" : formatInr(derived.totals.invested)}
@@ -572,7 +572,7 @@ export function PortfolioWorkspace() {
                     : "Money you put in"}
               </span>
             </div>
-            <div className="desk-kpi">
+            <div className="desk-kpi surface-raised">
               <span className="kpi-label">All-time gain</span>
               <span
                 className={`kpi-value${(derived.totals.gain ?? 0) < 0 ? " is-down" : " is-up"}`}
@@ -581,7 +581,7 @@ export function PortfolioWorkspace() {
               </span>
               <span className="kpi-sub">{formatPct(derived.totals.gainPct)}</span>
             </div>
-            <div className="desk-kpi">
+            <div className="desk-kpi surface-raised">
               <span className="kpi-label">XIRR</span>
               <span
                 className={`kpi-value${(derived.totals.xirr ?? 0) < 0 ? " is-down" : " is-up"}`}
@@ -607,7 +607,7 @@ export function PortfolioWorkspace() {
             </p>
           )}
           {showChart && (
-            <section className="portfolio-chart-block" aria-label="Portfolio growth">
+            <section className="portfolio-chart-block surface-raised" aria-label="Portfolio growth">
               <div className="portfolio-chart-head">
                 <h3>Portfolio value</h3>
                 <span>Hover to inspect daily value</span>
@@ -645,7 +645,7 @@ export function PortfolioWorkspace() {
             </p>
           )}
 
-          <div className="table-scroll">
+          <div className="table-scroll surface-raised">
             <Table className="insight-table">
               <TableHeader>
                 <TableRow>
@@ -742,7 +742,7 @@ export function PortfolioWorkspace() {
           </div>
 
           {manualTransactions.length > 0 && (
-            <div className="manual-entries">
+            <div className="manual-entries surface-raised">
               <h3 className="manual-entries-title">Added by hand</h3>
               <ul className="manual-entries-list">
                 {manualTransactions.map((tx) => {
@@ -770,8 +770,8 @@ export function PortfolioWorkspace() {
                           </Button>
                           <Button
                             type="button"
+                            variant="destructive"
                             size="xs"
-                            className="inline-confirm-danger"
                             disabled={deleteMutation.isPending}
                             onClick={() => deleteMutation.mutate(tx.id)}
                           >
@@ -779,14 +779,16 @@ export function PortfolioWorkspace() {
                           </Button>
                         </span>
                       ) : (
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="xs"
                           className="manual-remove"
                           disabled={deleteMutation.isPending}
                           onClick={() => setConfirmDeleteId(tx.id)}
                         >
                           Remove
-                        </button>
+                        </Button>
                       )}
                     </li>
                   );

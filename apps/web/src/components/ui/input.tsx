@@ -9,9 +9,9 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       ref={ref}
       data-slot="input"
       className={cn(
-        "h-9 w-full min-w-0 rounded-[var(--r-md)] border border-input bg-transparent px-3 py-1 text-base shadow-none transition-[color,box-shadow] file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-        "focus-visible:border-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+        "h-[var(--control-h)] w-full min-w-0 rounded-[var(--radius-control)] border-0 bg-[var(--ink-3)] px-3 py-1 text-[length:var(--text-field)] leading-[var(--leading-body)] text-[var(--ink-12)] shadow-none transition-[background-color,box-shadow,color] duration-[var(--dur-hover)] ease-[var(--ease-out)] file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-[var(--ink-10)] disabled:cursor-not-allowed disabled:opacity-60",
+        "focus:bg-[var(--ink-4)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--focus-ring)]",
+        "aria-invalid:shadow-[0_0_0_1px_var(--red-11)]",
         className
       )}
       {...props}

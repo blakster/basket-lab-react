@@ -311,12 +311,12 @@ export function ManualTransactionDialog({ open, onOpenChange }: Props) {
             )}
           </div>
 
-          <div className="manual-kind" role="group" aria-label="Transaction type">
+          <div className="manual-kind tactile-segmented" role="group" aria-label="Transaction type">
             {(["buy", "sell"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
-                className={kind === option ? "is-active" : ""}
+                className={`tactile-segmented-item${kind === option ? " is-active" : ""}`}
                 aria-pressed={kind === option}
                 onClick={() => setKind(option)}
               >

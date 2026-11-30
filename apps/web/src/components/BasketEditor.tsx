@@ -178,7 +178,6 @@ export function BasketEditor() {
                   <span>Name</span>
                   <Input
                     type="text"
-                    className="border-0 rounded-[var(--r-sm)] bg-[var(--paper)] px-[0.65rem] py-[0.45rem] min-w-[8rem] shadow-[var(--shadow-border)]"
                     value={draft.name}
                     onChange={(e) =>
                       setDraft({ ...draft, name: e.target.value })
@@ -275,7 +274,7 @@ export function BasketEditor() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             aria-label={`${fund.locked ? "Unlock" : "Lock"} ${fund.schemeName}`}
                             aria-pressed={fund.locked}
                             onClick={() => toggleLock(fund.schemeCode)}
@@ -287,7 +286,7 @@ export function BasketEditor() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             className="editor-delete"
                             aria-label={`Delete ${fund.schemeName}`}
                             onClick={() => deleteRow(fund.schemeCode)}

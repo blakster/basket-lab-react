@@ -90,7 +90,7 @@ export function CommissionCheck({
     ),
   ].sort();
   return (
-    <section className="commission-check" aria-labelledby="commission-check-title">
+    <section className="commission-check surface-raised" aria-labelledby="commission-check-title">
       <div className="commission-summary">
         <div>
           <h3 id="commission-check-title">Commission check</h3>

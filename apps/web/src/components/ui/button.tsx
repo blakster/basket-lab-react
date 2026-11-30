@@ -5,30 +5,34 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-[var(--r-btn)] text-sm font-medium whitespace-nowrap transition-[transform,background-color,color,box-shadow,opacity] duration-[var(--duration-press)] ease-[var(--ease-out)] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 active:not-disabled:scale-[var(--press-scale)]",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] text-[length:var(--text-body)] leading-[var(--leading-body)] font-medium tracking-[var(--tracking-label)] whitespace-nowrap select-none touch-manipulation transition-[transform,scale,background-color,color,box-shadow,opacity] duration-[var(--dur-hover)] ease-[var(--ease-out)] disabled:pointer-events-none disabled:opacity-60 disabled:active:scale-100 aria-invalid:shadow-[0_0_0_1px_var(--red-11)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 active:not-disabled:scale-[0.97]",
   {
     variants: {
       variant: {
-        default: "bg-[var(--ink)] text-[var(--paper)] hover:bg-[var(--ink-soft)]",
+        default:
+          "bg-[var(--primary-bg)] text-[var(--primary-fg)] shadow-[var(--shadow-primary)] hover:bg-[var(--primary-hover)] dark:disabled:opacity-100 dark:disabled:bg-[var(--ink-4)] dark:disabled:text-[var(--ink-10)] dark:disabled:shadow-none",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-[var(--red-9)] text-[var(--red-contrast)] shadow-[var(--shadow-destructive)] hover:brightness-95",
         outline:
-          "border border-input bg-background hover:bg-muted hover:text-foreground",
+          "border-0 bg-[var(--control-bg)] text-[var(--ink-12)] shadow-[var(--shadow-button)] hover:bg-[var(--control-hover)]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border-0 bg-[var(--control-bg)] text-[var(--ink-12)] shadow-[var(--shadow-button)] hover:bg-[var(--control-hover)]",
         ghost:
-          "hover:bg-muted hover:text-foreground",
-        link: "text-foreground underline-offset-4 hover:underline",
+          "bg-transparent text-[var(--ink-11)] shadow-none hover:bg-[var(--row-hover)] hover:text-[var(--ink-12)] disabled:opacity-40",
+        link: "bg-transparent text-[var(--ink-12)] shadow-none underline-offset-4 hover:underline active:scale-100",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
+        default: "h-[var(--control-h)] px-3.5 has-[>svg]:pl-3",
+        xs: "h-[var(--control-h-inline)] gap-1 rounded-[var(--radius-control)] px-2.5 text-xs has-[>svg]:pl-2 [&_svg:not([class*='size-'])]:size-3 touch-target",
+        sm: "h-[var(--control-h-compact)] gap-1.5 px-3 has-[>svg]:pl-2.5",
+        lg: "h-[var(--control-h)] px-4 has-[>svg]:pl-3.5",
+        icon: "size-[var(--control-h)] active:not-disabled:scale-[0.94] touch-target",
+        "icon-xs":
+          "size-[var(--control-h-icon)] rounded-[var(--radius-control)] active:not-disabled:scale-[0.92] [&_svg:not([class*='size-'])]:size-3.5 touch-target",
+        "icon-sm":
+          "size-[var(--control-h-compact)] active:not-disabled:scale-[0.94] touch-target",
+        "icon-lg":
+          "size-[var(--control-h)] active:not-disabled:scale-[0.94] touch-target",
       },
     },
     defaultVariants: {
