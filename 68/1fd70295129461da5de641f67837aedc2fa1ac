@@ -1,0 +1,88 @@
+apps/web/src/lib/navCache.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 22-30
+apps/web/src/lib/risk.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-218
+apps/web/src/lib/api/nav.ts
+  s_9e4b75e00c4e09::t_b74e072e1bc337 16-40,42,46-47,49-50,58-60
+apps/web/src/lib/api/benchmarkNav.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 3,25
+apps/web/src/state/useNavQuery.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 6,173
+apps/web/src/lib/series.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-177
+apps/web/src/lib/portfolio/portfolio.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-269
+apps/web/src/components/LabCharts.tsx
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 16-17,19,43
+apps/web/src/lib/api/api.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-150
+verify/navrun/NavRunBug.tla
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-44
+apps/web/src/state/LabContext.test.tsx
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 21-28
+apps/web/src/lib/theme.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-97
+apps/web/src/state/labTypes.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 29
+verify/navrun/run.sh
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-16
+apps/web/src/state/useWorkspace.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 7,16,25-30
+apps/web/src/lib/risk.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 270-272
+apps/web/src/lib/series.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 29-39
+apps/web/src/lib/portfolio/returns.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 295-310,332
+apps/web/src/state/basketStore.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 30-46,63-64,68,74,76,80,82-92,96-98,105-112
+  s_9e4b75e00c4e09::t_07254ba63b091b 47-62,65-67,69-73,75,77-78,93-95
+apps/web/src/lib/backtest/backtest.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-265
+apps/web/src/lib/portfolioDetails.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-223
+verify/navrun/NavRunBug.cfg
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-3
+apps/web/src/lib/ranking.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-96
+apps/web/src/lib/weights.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-202
+apps/web/src/state/stateMachines.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-142
+apps/web/src/lib/portfolioDetails.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 106-114
+verify/navrun/NavRun.cfg
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-6
+verify/navrun/NavRun.tla
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-63
+apps/web/src/lib/weights.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 49-71,98,100-104,106-108
+apps/web/src/state/persistence.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-126
+apps/web/src/state/useNavQuery.prop.test.tsx
+  s_9e4b75e00c4e09::t_cff314fc947a52 17-18
+apps/web/src/lib/format.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-93
+apps/web/src/lib/portfolio/portfolioNav.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 4,134,240-241,243-248,258-270
+apps/web/src/lib/freshness.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-116
+apps/web/src/components/chart.invariant.test.ts
+  s_9e4b75e00c4e09::t_02946ddf9c19a8 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "681fd70295129461da5de641f67837aedc2fa1ac",
+  "prompts": {},
+  "sessions": {
+    "s_9e4b75e00c4e09": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d42-3135-7363-a2d3-1f4d5c00a169",
+        "model": "claude-fable-5.2"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
