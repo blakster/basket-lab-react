@@ -1,0 +1,13 @@
+apps/web/src/lib/portfolioDetails.prop.test.ts
+  ai_agent 1-88
+apps/web/src/lib/portfolioDetails.ts
+  ai_agent 157-166
+apps/web/src/components/InsightsPanel.tsx
+  ai_agent 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e286bf0f64c7caa4171146b63e464fd1a3df4004",
+  "prompts": {}
+}
