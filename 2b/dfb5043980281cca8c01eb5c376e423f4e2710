@@ -1,0 +1,22 @@
+apps/web/src/components/ui/button.tsx
+  s_97d960f9638023::t_3a5c5639388914 43-45,47-51
+  s_97d960f9638023::t_5243aa1983009a 46,52-56,61,66-78,81-82,86
+apps/web/src/components/BasketList.tsx
+  s_97d960f9638023::t_0d9d86e00f3476 34-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2bdfb5043980281cca8c01eb5c376e423f4e2710",
+  "prompts": {},
+  "sessions": {
+    "s_97d960f9638023": {
+      "agent_id": {
+        "tool": "windsurf",
+        "id": "almond-enemy",
+        "model": "unknown"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
