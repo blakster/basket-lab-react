@@ -1,0 +1,27 @@
+apps/api/bench/harness.py
+  s_017174c4e7c16e::t_52710aa434c2fc 1-104,106-128,130-147,149-287
+  s_017174c4e7c16e::t_de985f41e5b013 105,129,148
+apps/api/bench/run.py
+  s_017174c4e7c16e::t_28e09f85f06332 1-43
+apps/api/bench/seed.py
+  s_017174c4e7c16e::t_0b6f8efb52bd28 235-236,245,247,249
+  s_017174c4e7c16e::t_7f9cde76927283 182
+  s_017174c4e7c16e::t_b9616674b0c8aa 1-181,183-221,224-234,237-244,246,248,250-266
+  s_017174c4e7c16e::t_cc18bbd3b3070c 222-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ac707fdc8c9970a32959ef82311f07ccab70ee59",
+  "prompts": {},
+  "sessions": {
+    "s_017174c4e7c16e": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d50-54c8-7034-b6e9-7406c2b9bbdd",
+        "model": "swe-2.1"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
