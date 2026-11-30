@@ -222,7 +222,7 @@ const DialogContent = React.forwardRef<
         )}
         {...props}
       >
-        <div className="dialog-sheet-body flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-5 touch-pan-y">
+        <div className="dialog-sheet-body flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-5 max-md:touch-pan-y">
           {children}
         </div>
         {showCloseButton && (

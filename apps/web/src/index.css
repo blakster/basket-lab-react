@@ -43,18 +43,9 @@ body {
 }
 
 @media (pointer: coarse) {
-  .touch-target {
-    position: relative;
-  }
-
-  .touch-target::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, 44px);
-    height: max(100%, 44px);
-    transform: translate(-50%, -50%);
+  .touch-target:not([data-slot="checkbox"]) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
