@@ -1,0 +1,13 @@
+apps/web/src/lib/portfolio/presentation.ts
+  ai_agent 1-23
+apps/web/src/components/PortfolioWorkspace.tsx
+  ai_agent 25,350-351,560
+apps/web/src/lib/portfolio/presentation.prop.test.ts
+  ai_agent 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "973dd57e81d9f6a8c39adcb766a24a698426a018",
+  "prompts": {}
+}
