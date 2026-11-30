@@ -1,7 +1,5 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
-
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -42,30 +40,50 @@ const buttonVariants = cva(
   }
 )
 
-const Button = React.forwardRef<
-  HTMLElement,
-  React.ComponentProps<"button"> &
-    VariantProps<typeof buttonVariants> & {
-      asChild?: boolean
-    }
->(function Button(
+type IconButtonSize = "icon" | "icon-xs" | "icon-sm" | "icon-lg"
+
+type ButtonProps = Omit<React.ComponentProps<"button">, "size"> &
+  Omit<VariantProps<typeof buttonVariants>, "size"> & (
+    | { size?: "default" | "xs" | "sm" | "lg" | null }
+    | { size: IconButtonSize; "aria-label": string }
+    | { size: IconButtonSize; "aria-labelledby": string }
+  )
+
+function isIconButtonSize(size: ButtonProps["size"]): size is IconButtonSize {
+  return size === "icon" || size === "icon-xs" || size === "icon-sm" || size === "icon-lg"
+}
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     className,
     variant = "default",
     size = "default",
-    asChild = false,
+    type = "button",
     ...props
   },
   ref,
 ) {
-  const Comp = asChild ? Slot.Root : "button"
+  const accessibleNameProps = props as {
+    "aria-label"?: string
+    "aria-labelledby"?: string
+  }
+
+  if (
+    import.meta.env.DEV &&
+    isIconButtonSize(size) &&
+    (accessibleNameProps["aria-label"]?.trim() === "" ||
+      accessibleNameProps["aria-labelledby"]?.trim() === "")
+  ) {
+    throw new Error("Icon buttons need a non-empty accessible name")
+  }
 
   return (
-    <Comp
-      ref={ref as React.Ref<HTMLButtonElement>}
+    <button
+      ref={ref}
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      type={type}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

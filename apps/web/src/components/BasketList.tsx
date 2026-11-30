@@ -31,8 +31,8 @@ export function BasketList() {
   } = useLab();
   const { theme } = useTheme();
   const [confirmReset, setConfirmReset] = useState(false);
-  const cancelResetRef = useRef<HTMLElement>(null);
-  const resetTriggerRef = useRef<HTMLElement>(null);
+  const cancelResetRef = useRef<HTMLButtonElement>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
   const wasConfirmingRef = useRef(false);
 
   useEffect(() => {
