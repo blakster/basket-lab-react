@@ -68,13 +68,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     "aria-labelledby"?: string
   }
 
-  if (
-    import.meta.env.DEV &&
-    isIconButtonSize(size) &&
-    (accessibleNameProps["aria-label"]?.trim() === "" ||
-      accessibleNameProps["aria-labelledby"]?.trim() === "")
-  ) {
-    throw new Error("Icon buttons need a non-empty accessible name")
+  if (isIconButtonSize(size)) {
+    const labelledBy = accessibleNameProps["aria-labelledby"]?.trim()
+    const label = accessibleNameProps["aria-label"]?.trim()
+    const hasAccessibleName = Boolean(labelledBy || label)
+
+    if (!hasAccessibleName) {
+      throw new Error("Icon buttons need a non-empty accessible name")
+    }
   }
 
   return (
