@@ -1,0 +1,22 @@
+apps/web/src/lib/series.invariant.test.ts
+  s_024541a5d42a92::t_dd3815882fe88a 1-2,4-177
+  s_024541a5d42a92::t_5a3a02dd953e60 3
+apps/web/src/lib/series.ts
+  s_024541a5d42a92::t_600d96893dad3f 29-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7ad8c10916e5acde12e44a73205013db68045c43",
+  "prompts": {},
+  "sessions": {
+    "s_024541a5d42a92": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d51-9934-7032-ad10-9c9c0fdc266a",
+        "model": "swe-2.1"
+      },
+      "human_author": null
+    }
+  }
+}
