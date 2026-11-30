@@ -307,7 +307,7 @@ export function BacktestView() {
           const isLead = leaderId === r.basketId;
           if (r.error === "no-nav") {
             return (
-              <li key={r.basketId} className="league-col">
+              <li key={r.basketId} className="league-col surface-raised">
                 <span className="league-tick" aria-hidden="true" />
                 <div className="league-col-head">
                   <button
@@ -336,7 +336,7 @@ export function BacktestView() {
           return (
             <li
               key={r.basketId}
-              className={`league-col${isLead ? " is-lead" : ""}`}
+              className={`league-col surface-raised${isLead ? " is-lead" : ""}`}
             >
               <span className="league-tick" aria-hidden="true" />
               <div className="league-col-head">
@@ -384,7 +384,7 @@ export function BacktestView() {
           );
         })}
         {beesResult ? (
-          <li className="league-col is-ref">
+          <li className="league-col surface-raised is-ref">
             <span className="league-tick" aria-hidden="true" />
             <p className="league-name">Nifty BeES · reference</p>
             <p className="league-rate">{formatPct(beesResult.stats.cagr)}</p>
@@ -414,7 +414,7 @@ export function BacktestView() {
         <>
           <CashflowCompare />
           <div className="backtest-charts">
-            <figure className="backtest-chart">
+            <figure className="backtest-chart surface-raised">
               <figcaption>
                 Who pulled away from {formatInr(settings.amount)}
                 <span className="chart-hint">
@@ -423,7 +423,7 @@ export function BacktestView() {
               </figcaption>
               <GrowthChart results={growthResults} baskets={growthBaskets} />
             </figure>
-            <figure className="backtest-chart backtest-chart--drawdown">
+            <figure className="backtest-chart backtest-chart--drawdown surface-raised">
               <figcaption>
                 How far from a peak
                 <span className="chart-hint">
@@ -446,7 +446,7 @@ export function BacktestView() {
             Rank, not return. Hover a cell for the year&apos;s time-weighted
             number. * started mid-window. YTD is through the last NAV date.
           </p>
-          <div className="ranking-chart-well">
+          <div className="ranking-chart-well surface-raised">
             <YearlyRankingChart ranking={ranking} baskets={baskets} />
           </div>
         </div>

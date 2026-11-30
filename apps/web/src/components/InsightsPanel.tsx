@@ -651,7 +651,7 @@ function InsightsDesk({
     <div className="insights-desk">
       <div className="insights-chrome">
         <header className="insights-sheet-header">
-          <h2 ref={headingRef} tabIndex={-1} className="insights-sheet-title">
+          <h2 ref={headingRef} tabIndex={-1} className="insights-sheet-title outline-none">
             Insights
           </h2>
           <p id="insights-desk-desc" className="insights-sheet-desc">
@@ -838,7 +838,7 @@ function InsightsDesk({
                   rf = 0 · vs Nifty BeES. The table is the comparison — numbers,
                   not a radar.
                 </p>
-                <div className="table-scroll">
+                <div className="table-scroll surface-raised">
                   <Table className="insight-table risk-table">
                     <TableHeader>
                       <TableRow>
@@ -1003,7 +1003,7 @@ function FilingCoverageBlock({
   }
 
   return (
-    <section className="insight-filings" aria-label="Filing coverage">
+    <section className="insight-filings surface-raised" aria-label="Filing coverage">
       <h3 className="insight-filings-flag">Filing coverage</h3>
       <p className="insight-filings-count">
         {coverage.covered} of {coverage.total} funds covered

@@ -40,7 +40,7 @@ function MixMeters({
           </div>
           <Progress
             value={Math.min(100, Math.max(0, m.weight))}
-            className="h-1 rounded-none bg-[var(--paper-deep)] [&_[data-slot=progress-indicator]]:bg-[var(--ink)]"
+            className="h-2 rounded-full bg-[var(--ink-3)] [&_[data-slot=progress-indicator]]:bg-[var(--ink-12)]"
           />
         </div>
       ))}
@@ -76,17 +76,17 @@ export function PortfolioDesk({
     <div className="portfolio-desk">
       {growth ? (
         <div className="desk-kpis">
-          <div className="desk-kpi">
+          <div className="desk-kpi surface-raised">
             <span className="kpi-label">Invested</span>
             <span className="kpi-value">{formatInr(growth.invested)}</span>
             <span className="kpi-sub">Money you put in</span>
           </div>
-          <div className="desk-kpi">
+          <div className="desk-kpi surface-raised">
             <span className="kpi-label">Current</span>
             <span className="kpi-value">{formatInr(growth.current)}</span>
             <span className="kpi-sub">Basket value</span>
           </div>
-          <div className="desk-kpi">
+          <div className="desk-kpi surface-raised">
             <span className="kpi-label">Return</span>
             <span
               className={`kpi-value${growth.gain < 0 ? " is-down" : " is-up"}`}
@@ -95,7 +95,7 @@ export function PortfolioDesk({
             </span>
             <span className="kpi-sub">{formatInr(growth.gain)}</span>
           </div>
-          <div className="desk-kpi">
+          <div className="desk-kpi surface-raised">
             <span className="kpi-label">{growth.rateLabel}</span>
             <span
               className={`kpi-value${growth.rate < 0 ? " is-down" : " is-up"}`}

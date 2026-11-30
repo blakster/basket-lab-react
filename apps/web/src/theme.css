@@ -8,7 +8,31 @@
   }
 }
 
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 @theme inline {
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-ink-5: var(--ink-5);
+  --color-ink-6: var(--ink-6);
+  --color-ink-7: var(--ink-7);
+  --color-ink-8: var(--ink-8);
+  --color-ink-9: var(--ink-9);
+  --color-ink-10: var(--ink-10);
+  --color-ink-11: var(--ink-11);
+  --color-ink-12: var(--ink-12);
+  --color-line: var(--line);
+  --color-focus-ring: var(--focus-ring);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-overlay: var(--overlay-surface);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -39,134 +63,379 @@
   --color-chart-8: var(--chart-8);
   --color-chart-9: var(--chart-9);
   --color-chart-10: var(--chart-10);
-  --radius-sm: 0px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-container);
+  --radius-xl: var(--radius-feature);
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #121212;
-  --card: #ffffff;
-  --card-foreground: #121212;
-  --popover: #ffffff;
-  --popover-foreground: #121212;
-  --primary: #f5c400;
-  --primary-foreground: #121212;
-  --secondary: #f3f3f3;
-  --secondary-foreground: #121212;
-  --muted: #f3f3f3;
-  --muted-foreground: #5e5e5e;
-  --accent: #f5c400;
-  --accent-foreground: #121212;
-  --destructive: #b33a2b;
-  --border: #e8e8e8;
-  --input: #e8e8e8;
-  --ring: #121212;
-  --radius: 2px;
-  --paper: #ffffff;
-  --paper-deep: #f3f3f3;
-  --paper-well: #ffffff;
-  --ink: #121212;
-  --ink-soft: #5e5e5e;
-  --steel: #6b6b6b;
-  --chart-1: #121212;
-  --chart-2: #6b6b6b;
-  --chart-3: #b33a2b;
-  --chart-4: #8a8a8a;
-  --chart-5: #3a3a3a;
-  --chart-6: #5e5e5e;
-  --chart-7: #2f6296;
-  --chart-8: #2e7d4f;
-  --chart-9: #946b00;
-  --chart-10: #7451a6;
-  --gain: #121212;
-  --loss: #b33a2b;
-  --rule: #e8e8e8;
-  --rule-faint: #eeeeee;
-  --plate: #f5c400;
-  --plate-ink: #121212;
-  --on-loss: #ffffff;
-  --focus: #121212;
-  --ink-wash: color-mix(in srgb, var(--ink) 8%, transparent);
-  --ink-wash-soft: color-mix(in srgb, var(--ink) 4%, transparent);
-  --overlay: rgb(18 18 18 / 0.6);
-  --shadow-border: 0 0 0 1px var(--rule);
-  --umbra: 0 24px 48px rgb(18 18 18 / 0.28);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --duration-press: 160ms;
-  --duration-ui: 180ms;
-  --duration-exit: 150ms;
-  --duration-sheet: 280ms;
-  --press-scale: 0.97;
+  /* Warm 12-step neutral (Radix sand, light). Fixed handles; never remapped. */
+  --root-ink-1: #fdfdfc;
+  --root-ink-2: #f9f9f8;
+  --root-ink-3: #f1f0ef;
+  --root-ink-4: #e9e8e6;
+  --root-ink-5: #e2e1de;
+  --root-ink-6: #dad9d6;
+  --root-ink-7: #cfceca;
+  --root-ink-8: #bcbbb5;
+  --root-ink-9: #8d8d86;
+  --root-ink-10: #75756f;
+  --root-ink-11: #63635e;
+  --root-ink-12: #21201c;
+  --ink-a3: #20100010;
+  --ink-a4: #1f150019;
+
+  /* Working steps: surfaces remap 1-7; text steps 8-12 never move. */
+  --ink-1: var(--root-ink-1);
+  --ink-2: var(--root-ink-2);
+  --ink-3: var(--root-ink-3);
+  --ink-4: var(--root-ink-4);
+  --ink-5: var(--root-ink-5);
+  --ink-6: var(--root-ink-6);
+  --ink-7: var(--root-ink-7);
+  --ink-8: var(--root-ink-8);
+  --ink-9: var(--root-ink-9);
+  --ink-10: var(--root-ink-10);
+  --ink-11: var(--root-ink-11);
+  --ink-12: var(--root-ink-12);
+
+  /* Surfaces */
+  --surface-top: #ffffff;
+  --ground: var(--root-ink-2);
+  --panel: var(--surface-top);
+  --raised: var(--surface-top);
+  --overlay-surface: var(--surface-top);
+  --control-bg: var(--surface-top);
+  --control-hover: var(--root-ink-2);
+  --row-hover: var(--root-ink-2);
+  --row-selected: var(--root-ink-3);
+  --line: var(--ink-6);
+  --hairline: 0.5px;
+  --focus-ring: var(--ink-10);
+
+  /* Primary action: ink-12 fill, ink-1 text. One per surface. */
+  --primary-bg: var(--ink-12);
+  --primary-fg: var(--ink-1);
+  --primary-hover: color-mix(in oklab, var(--primary-bg) 93%, var(--primary-fg));
+
+  /* Semantic hue scales (meaning only, never rank) */
+  --green-3: #e9f6ee;
+  --green-4: #d8efdf;
+  --green-6: #adddc0;
+  --green-9: #2e7d4f;
+  --green-10: #256a42;
+  --green-11: #1e623b;
+  --green-contrast: #ffffff;
+
+  --red-3: #fceceb;
+  --red-4: #f7d9d6;
+  --red-6: #e6aba5;
+  --red-9: #b33a2b;
+  --red-10: #9d3022;
+  --red-11: #a42c1e;
+  --red-contrast: #ffffff;
+
+  --amber-3: #fdf4dc;
+  --amber-4: #f8e8bc;
+  --amber-6: #e4c77b;
+  --amber-9: #b57b00;
+  --amber-10: #9d6a00;
+  --amber-11: #754e00;
+  --amber-contrast: #21201c;
+
+  --blue-3: #edf4fc;
+  --blue-6: #b7d2f0;
+  --blue-9: #2f6296;
+  --blue-11: #234d78;
+  --blue-contrast: #ffffff;
+
+  /* Crisp tactile shadow ladder (light ink-12 RGB: 33 32 28). No big soft blurs. */
+  --shadow-ink: 33 32 28;
+  --shadow-button: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
+  --shadow-primary: 0 0 0 1px var(--ink-1);
+  --shadow-destructive: 0 0 0 1px var(--ink-1);
+  --shadow-toggle: var(--shadow-button);
+  --shadow-card: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.08);
+  --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
+  --shadow-panel: 0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
+  --shadow-menu: 0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
+  --shadow-popover: var(--shadow-menu);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14), 0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
+  --shadow-badge: 0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent), 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  --backdrop: rgb(0 0 0 / 0.3);
+
+  /* Radii derived from --radius-control */
+  --radius-control: 6px;
+  --radius-xs: calc(var(--radius-control) / 2);
+  --radius-sm: calc(var(--radius-control) - 2px);
+  --radius-container: calc(var(--radius-control) + 2px);
+  --radius-feature: calc(var(--radius-container) * 1.5);
+  --radius-sheet: 14px;
+
+  /* Sizes */
+  --control-h: 36px;
+  --control-h-compact: 32px;
+  --control-h-pill: 28px;
+  --control-h-inline: 24px;
+  --control-h-icon: 22px;
+  --badge-h: 20px;
+  --key-chip: 18px;
+  --row-h: 38px;
+
+  /* Type */
   --sans: "IBM Plex Sans", system-ui, sans-serif;
   --condensed: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-weight-ui: 500;
+  --text-meta: 12px;
+  --leading-meta: 16px;
+  --text-body: 13px;
+  --leading-body: 20px;
+  --text-title: 16px;
+  --leading-title: 24px;
+  --text-section: 20px;
+  --leading-section: 28px;
+  --text-figure: 24px;
+  --leading-figure: 32px;
+  --text-display: 32px;
+  --leading-display: 40px;
+  --text-field: var(--text-body);
+  --tracking-label: -0.01em;
+  --tracking-display: -0.02em;
   --display-weight: 500;
   --display-tracking: -0.02em;
-  --r-sm: 0px;
-  --r-md: 2px;
-  --r-lg: 2px;
-  --r-btn: 2px;
+
+  /* Motion durations */
+  --dur-hover: 150ms;
+  --dur-swap: 200ms;
+  --dur-modal: 240ms;
+  --dur-move: 300ms;
+  --duration-press: 150ms;
+  --duration-ui: 150ms;
+  --duration-exit: 200ms;
+  --duration-sheet: 320ms;
+  --press-scale: 0.97;
+
+  /* shadcn & app semantic aliases */
+  --background: var(--ground);
+  --foreground: var(--ink-12);
+  --card: var(--raised);
+  --card-foreground: var(--ink-12);
+  --popover: var(--overlay-surface);
+  --popover-foreground: var(--ink-12);
+  --primary: var(--primary-bg);
+  --primary-foreground: var(--primary-fg);
+  --secondary: var(--control-bg);
+  --secondary-foreground: var(--ink-12);
+  --muted: var(--ink-3);
+  --muted-foreground: var(--ink-11);
+  --accent: var(--ink-3);
+  --accent-foreground: var(--ink-12);
+  --destructive: var(--red-9);
+  --border: var(--line);
+  --input: var(--ink-3);
+  --ring: var(--focus-ring);
+  --radius: var(--radius-control);
+
+  /* Legacy app token aliases mapped to tactile scale */
+  --paper: var(--ground);
+  --paper-deep: var(--ink-3);
+  --paper-well: var(--raised);
+  --ink: var(--ink-12);
+  --ink-soft: var(--ink-11);
+  --steel: var(--ink-10);
+  --chart-1: #21201c;
+  --chart-2: #63635e;
+  --chart-3: #b33a2b;
+  --chart-4: #8d8d86;
+  --chart-5: #494844;
+  --chart-6: #75756f;
+  --chart-7: #2f6296;
+  --chart-8: #2e7d4f;
+  --chart-9: #9a6c00;
+  --chart-10: #7451a6;
+  --gain: var(--green-11);
+  --loss: var(--red-11);
+  --rule: var(--line);
+  --rule-faint: color-mix(in srgb, var(--line) 70%, transparent);
+  --plate: var(--green-3);
+  --plate-ink: var(--green-11);
+  --on-loss: var(--red-contrast);
+  --focus: var(--focus-ring);
+  --ink-wash: var(--ink-3);
+  --ink-wash-soft: var(--ink-2);
+  --overlay: var(--backdrop);
+  --shadow-border: 0 0 0 var(--hairline) var(--line);
+  --umbra: var(--shadow-modal);
+  --r-sm: var(--radius-sm);
+  --r-md: var(--radius-control);
+  --r-lg: var(--radius-container);
+  --r-btn: var(--radius-control);
   --space: 1.15rem;
+
   color-scheme: light;
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--ink-12);
+  background: var(--ground);
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+@media screen and (max-width: 47.99rem) {
+  :root {
+    --control-h: 44px;
+    --row-h: 44px;
+    --text-body: 15px;
+    --leading-body: 24px;
+    --text-meta: 15px;
+    --leading-meta: 20px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --text-field: 16px;
+  }
+}
+
+/* Dark theme: colour and shadow only. Never changes padding, height, radius, or border width. */
 .dark {
-  --background: #121212;
-  --foreground: #f5f5f5;
-  --card: #1c1c1c;
-  --card-foreground: #f5f5f5;
-  --popover: #1c1c1c;
-  --popover-foreground: #f5f5f5;
-  --primary: #f5c400;
-  --primary-foreground: #121212;
-  --secondary: #1c1c1c;
-  --secondary-foreground: #f5f5f5;
-  --muted: #1c1c1c;
-  --muted-foreground: #9a9a9a;
-  --accent: #f5c400;
-  --accent-foreground: #121212;
-  --destructive: #e07064;
-  --border: #2a2a2a;
-  --input: #2a2a2a;
-  --ring: #f5f5f5;
-  --paper: #121212;
-  --paper-deep: #0a0a0a;
-  --paper-well: #1c1c1c;
-  --ink: #f5f5f5;
-  --ink-soft: #9a9a9a;
-  --steel: #8a8a8a;
-  --chart-1: #f5f5f5;
-  --chart-2: #9a9a9a;
+  --root-ink-1: #111110;
+  --root-ink-2: #191918;
+  --root-ink-3: #222221;
+  --root-ink-4: #2a2a28;
+  --root-ink-5: #31312e;
+  --root-ink-6: #3b3a37;
+  --root-ink-7: #494844;
+  --root-ink-8: #62605b;
+  --root-ink-9: #6f6d66;
+  --root-ink-10: #85847d;
+  --root-ink-11: #b5b3ad;
+  --root-ink-12: #eeeeec;
+  --ink-a3: #f6f6f513;
+  --ink-a4: #fefef31b;
+
+  --ground: #080807;
+  --panel: var(--root-ink-1);
+  --raised: var(--root-ink-2);
+  --overlay-surface: var(--root-ink-2);
+  --control-bg: var(--root-ink-3);
+  --control-hover: var(--root-ink-4);
+  --row-hover: var(--root-ink-3);
+  --row-selected: var(--root-ink-4);
+  --line: var(--ink-5);
+
+  --green-3: #13281c;
+  --green-4: #193524;
+  --green-6: #245037;
+  --green-9: #3b9661;
+  --green-10: #4aad73;
+  --green-11: #7dd3a0;
+  --green-contrast: #111110;
+
+  --red-3: #2c1513;
+  --red-4: #3b1b18;
+  --red-6: #692c26;
+  --red-9: #cc4c3e;
+  --red-10: #dc5b4d;
+  --red-11: #f08a7e;
+  --red-contrast: #ffffff;
+
+  --amber-3: #2a200b;
+  --amber-4: #382a0e;
+  --amber-6: #5d4515;
+  --amber-9: #e0a81e;
+  --amber-10: #ebb635;
+  --amber-11: #f0c965;
+  --amber-contrast: #111110;
+
+  --blue-3: #132030;
+  --blue-6: #254060;
+  --blue-9: #4f86c6;
+  --blue-11: #8fb2de;
+  --blue-contrast: #111110;
+
+  /* One solid 0.5px outline + tight black drop. No lit top edge, no glow. */
+  --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-primary: 0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-destructive: 0 0 0 0.5px var(--red-9), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+  --shadow-card: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-table: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-panel: 0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-menu: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
+  --shadow-popover: var(--shadow-menu);
+  --shadow-modal: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
+  --shadow-badge: 0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --backdrop: rgb(0 0 0 / 0.9);
+
+  --chart-1: #eeeeec;
+  --chart-2: #a09e97;
   --chart-3: #e07064;
-  --chart-4: #777777;
-  --chart-5: #5e5e5e;
-  --chart-6: #6e6e6e;
+  --chart-4: #7c7b74;
+  --chart-5: #5e5d58;
+  --chart-6: #6f6d66;
   --chart-7: #8fb2de;
   --chart-8: #82c69d;
   --chart-9: #e5b93f;
   --chart-10: #b49be0;
-  --gain: #f5f5f5;
-  --loss: #e07064;
-  --rule: #2a2a2a;
-  --rule-faint: #242424;
-  --plate: #f5c400;
-  --plate-ink: #121212;
-  --on-loss: #121212;
-  --focus: #f5f5f5;
-  --overlay: rgb(0 0 0 / 0.72);
-  --shadow-border: 0 0 0 1px var(--rule);
-  --umbra: 0 24px 48px rgb(0 0 0 / 0.56);
+
   color-scheme: dark;
+}
+
+/* Surface step-shift classes: redeclare tactile tokens per parent surface so
+   every control's fill, edge, and drop follow the surface underneath. */
+:root:not(.dark) .surface-panel {
+  --ink-1: var(--surface-top);
+  --line: var(--ink-6);
+  --shadow-primary: 0 0 0 1px var(--ink-1);
+  --shadow-destructive: 0 0 0 1px var(--ink-1);
+}
+
+:root:not(.dark) .surface-raised {
+  --ink-1: var(--surface-top);
+  --ink-2: var(--root-ink-2);
+  --ink-3: var(--root-ink-3);
+  --ink-4: var(--root-ink-4);
+  --ink-5: var(--root-ink-5);
+  --ink-6: var(--root-ink-6);
+  --ink-7: var(--root-ink-7);
+  --line: var(--ink-6);
+  --shadow-primary: 0 0 0 1px var(--ink-1);
+  --shadow-destructive: 0 0 0 1px var(--ink-1);
+}
+
+:root:not(.dark) .surface-overlay {
+  --ink-1: var(--surface-top);
+  --ink-2: var(--surface-top);
+  --ink-3: var(--root-ink-3);
+  --ink-4: var(--root-ink-4);
+  --ink-5: var(--root-ink-5);
+  --ink-6: var(--root-ink-6);
+  --ink-7: var(--root-ink-7);
+  --line: var(--ink-6);
+  --shadow-primary: 0 0 0 1px var(--ink-1);
+  --shadow-destructive: 0 0 0 1px var(--ink-1);
+}
+
+.dark .surface-panel {
+  --control-bg: var(--root-ink-3);
+  --control-hover: var(--root-ink-4);
+  --row-hover: var(--root-ink-2);
+  --row-selected: var(--root-ink-3);
+  --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
+}
+
+.dark :is(.surface-raised, .surface-overlay) {
+  --control-bg: var(--root-ink-4);
+  --control-hover: var(--root-ink-5);
+  --row-hover: var(--root-ink-3);
+  --row-selected: var(--root-ink-4);
+  --shadow-button: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-toggle: var(--shadow-button);
 }

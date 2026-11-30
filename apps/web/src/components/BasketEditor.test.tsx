@@ -97,6 +97,42 @@ describe("BasketEditor name gate", () => {
     expect(saved?.name).toBe("My Renamed Basket");
     expect(api.current!.editingId).toBeNull();
   });
+
+  it("does not dismiss on a small downward finger slip while tapping Save on phones", () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("47.99rem"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      vi.useFakeTimers();
+      const api = openEditor(makeBasket("Nifty 50 Index"));
+      fireEvent.change(nameInput(), { target: { value: "Mobile Saved Basket" } });
+      const save = saveButton();
+      fireEvent.pointerDown(save, { pointerId: 1, clientY: 600, button: 0 });
+      fireEvent.pointerMove(save, { pointerId: 1, clientY: 608, button: 0 });
+      fireEvent.pointerUp(save, { pointerId: 1, clientY: 608, button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(api.current!.editingId).toBe("edit-1");
+      expect(saveButton()).toBeInTheDocument();
+      act(() => {
+        fireEvent.click(save);
+      });
+      const saved = api.current!.baskets.find((b) => b.id === "edit-1");
+      expect(saved?.name).toBe("Mobile Saved Basket");
+      expect(api.current!.editingId).toBeNull();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });
 
 describe("chart color swatches", () => {

@@ -15,7 +15,7 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LabProvider>
-          <TooltipProvider delayDuration={400} skipDelayDuration={800}>
+          <TooltipProvider delayDuration={0} skipDelayDuration={300}>
             <App />
           </TooltipProvider>
         </LabProvider>

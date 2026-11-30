@@ -9,11 +9,17 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--paper);
+  background: var(--ground);
+  color: var(--ink-12);
+  -webkit-font-smoothing: antialiased;
+}
+
+body:has([data-slot="dialog-overlay"][data-state="open"]) {
+  overscroll-behavior: none;
 }
 
 html {
-  scroll-padding-top: 4.25rem;
+  scroll-padding-top: 4.5rem;
 }
 
 body {
@@ -27,23 +33,29 @@ body {
 }
 
 ::selection {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--ink-12);
+  color: var(--ink-1);
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@media (pointer: coarse) {
+  .touch-target:not([data-slot="checkbox"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media screen and (max-width: 47.99rem) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  * {
+    scrollbar-width: none;
   }
 }
 
@@ -148,11 +160,7 @@ select {
   font-size: 0.9rem;
   color: var(--ink-soft);
   white-space: nowrap;
-  transition: color var(--duration-ui) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out);
-}
-
-.app-nav button:active:not(:disabled) {
-  transform: none;
+  transition: color var(--duration-ui) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
 }
 
 .app-nav button[aria-current="page"] {
@@ -319,11 +327,6 @@ button[data-slot="button"][data-variant="outline"] {
 
 button:active:not(:disabled) {
   transform: scale(var(--press-scale));
-}
-
-button[role="tab"]:active:not(:disabled),
-button[data-slot="toggle-group-item"]:active:not(:disabled) {
-  transform: none;
 }
 
 button[aria-pressed="true"],
@@ -2133,61 +2136,6 @@ button[data-static="true"]:active:not(:disabled) {
   margin-top: 0.75rem;
 }
 
-.insights-sheet-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: var(--overlay);
-}
-
-.insights-sheet-overlay[data-state="open"] {
-  animation: sheet-fade-in 200ms var(--ease-out);
-}
-
-.insights-sheet-overlay[data-state="closed"] {
-  animation: sheet-fade-out 160ms var(--ease-out);
-}
-
-.insights-sheet {
-  position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  width: min(920px, 100vw);
-  height: 100%;
-  background: var(--paper-well);
-  color: var(--ink);
-  border: 0;
-  border-left: 0;
-  border-radius: var(--r-lg) 0 0 var(--r-lg);
-  box-shadow: var(--umbra);
-  outline: none;
-}
-
-.insights-sheet[data-state="open"] {
-  animation: sheet-in 280ms var(--ease-drawer);
-}
-
-.insights-sheet[data-state="closed"] {
-  animation: sheet-out 200ms var(--ease-out);
-}
-
-.insights-sheet-close {
-  position: absolute;
-  top: 0.85rem;
-  right: 0.85rem;
-  z-index: 4;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  background: var(--paper);
-  box-shadow: var(--shadow-border);
-  border-radius: var(--r-sm);
-}
-
 .insights-sheet-header {
   display: flex;
   flex-direction: column;
@@ -2238,7 +2186,6 @@ button[data-static="true"]:active:not(:disabled) {
 .insights-chrome button:hover:not(:disabled),
 .insights-chrome button:active:not(:disabled) {
   background: transparent;
-  transform: none;
 }
 
 .insights-switch {
@@ -2605,42 +2552,6 @@ button[data-static="true"]:active:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes sheet-in {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-@keyframes sheet-out {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes sheet-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sheet-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 .insight-weight {
   color: var(--ink-soft);
   white-space: nowrap;
@@ -2737,10 +2648,6 @@ button[data-static="true"]:active:not(:disabled) {
     font-size: 0.78rem;
   }
 
-  .insights-sheet {
-    width: 100vw;
-  }
-
   .insights-chrome {
     padding: 0 0 0.55rem;
   }
@@ -2795,15 +2702,6 @@ button[data-static="true"]:active:not(:disabled) {
     text-transform: none;
     color: var(--ink-soft);
     font-weight: 500;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
   }
 }
 
@@ -3403,8 +3301,49 @@ button.basket-check[data-state="checked"] {
 .insights-nav button:hover:not(:disabled),
 .insights-nav button:active:not(:disabled) {
   background: transparent;
-  transform: none;
 }
+}
+
+/* Coarse pointers: the button is a real 44px hit box and the 18px mark is drawn
+   inside it. Negative margins keep the layout; the right margin cancels the
+   .basket-card-head gap so the box ends where the label starts. Unlayered so it
+   beats the size and checked-background utilities on the checkbox. */
+@media (pointer: coarse) {
+  button.basket-check,
+  button.basket-check[data-state="checked"] {
+    position: relative;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin: -10px -0.6rem -13px -13px;
+    padding: 13px;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+
+  button.basket-check::before {
+    content: "";
+    position: absolute;
+    inset: 13px;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1.5px var(--ink-6);
+  }
+
+  button.basket-check[data-state="checked"]::before {
+    background: var(--ink-12);
+    box-shadow: none;
+  }
+
+  button.basket-check:focus-visible::before {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  button.basket-check > [data-slot="checkbox-indicator"] {
+    position: relative;
+  }
 }
 
 /* Forced colors drops box-shadows, so the unchecked toggle needs a real border
@@ -3420,5 +3359,21 @@ button.basket-check[data-state="checked"] {
     border-color: ButtonText;
     background: ButtonText;
     color: ButtonFace;
+  }
+}
+
+@media (forced-colors: active) and (pointer: coarse) {
+  button.basket-check[data-slot="checkbox"],
+  button.basket-check[data-state="checked"] {
+    border: 0;
+    background: transparent;
+  }
+
+  button.basket-check[data-slot="checkbox"]::before {
+    border: 1.5px solid ButtonText;
+  }
+
+  button.basket-check[data-state="checked"]::before {
+    background: ButtonText;
   }
 }
