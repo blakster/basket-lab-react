@@ -2,20 +2,20 @@ export const THEME_STORAGE_KEY = "basket-lab-theme";
 
 export type Theme = "light" | "dark";
 
-export const PAPER_LIGHT = "#F9F9F8";
-export const PAPER_DEEP_LIGHT = "#F1F0EF";
+export const PAPER_LIGHT = "#F3F1EC";
+export const PAPER_DEEP_LIGHT = "#EAE6DC";
 export const PAPER_WELL_LIGHT = "#FFFFFF";
-export const INK_LIGHT = "#21201C";
-export const INK_SOFT_LIGHT = "#63635E";
-export const GAIN_LIGHT = "#1E623B";
+export const INK_LIGHT = "#1F1E1C";
+export const INK_SOFT_LIGHT = "#54524E";
+export const GAIN_LIGHT = "#2E402C";
 export const LOSS_LIGHT = "#B33A2B";
 
-export const PAPER_DARK = "#080807";
-export const PAPER_DEEP_DARK = "#222221";
-export const PAPER_WELL_DARK = "#191918";
-export const INK_DARK = "#EEEEEC";
-export const INK_SOFT_DARK = "#B5B3AD";
-export const GAIN_DARK = "#7DD3A0";
+export const PAPER_DARK = "#141311";
+export const PAPER_DEEP_DARK = "#2A2926";
+export const PAPER_WELL_DARK = "#22211E";
+export const INK_DARK = "#F3F1EC";
+export const INK_SOFT_DARK = "#C4C1B9";
+export const GAIN_DARK = "#CADFC6";
 export const LOSS_DARK = "#E07064";
 
 export interface BasketColor {

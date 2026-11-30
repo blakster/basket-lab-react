@@ -72,21 +72,21 @@
 }
 
 :root {
-  /* Warm 12-step neutral (Radix sand, light). Fixed handles; never remapped. */
-  --root-ink-1: #fdfdfc;
-  --root-ink-2: #f9f9f8;
-  --root-ink-3: #f1f0ef;
-  --root-ink-4: #e9e8e6;
-  --root-ink-5: #e2e1de;
-  --root-ink-6: #dad9d6;
-  --root-ink-7: #cfceca;
-  --root-ink-8: #bcbbb5;
-  --root-ink-9: #8d8d86;
-  --root-ink-10: #75756f;
-  --root-ink-11: #63635e;
-  --root-ink-12: #21201c;
-  --ink-a3: #20100010;
-  --ink-a4: #1f150019;
+  /* Warm neutral scale: Paper (#F3F1EC), Stone (#DAD6CD), Slate (#6B6F76), Graphite (#1F1E1C). */
+  --root-ink-1: #fbf9f5;
+  --root-ink-2: #f3f1ec;
+  --root-ink-3: #eae6dc;
+  --root-ink-4: #e1dcd0;
+  --root-ink-5: #dad6cd;
+  --root-ink-6: #d1cdc3;
+  --root-ink-7: #c1bdb5;
+  --root-ink-8: #a5a199;
+  --root-ink-9: #888681;
+  --root-ink-10: #6b6f76;
+  --root-ink-11: #54524e;
+  --root-ink-12: #1f1e1c;
+  --ink-a3: #1f1e1c10;
+  --ink-a4: #1f1e1c1a;
 
   /* Working steps: surfaces remap 1-7; text steps 8-12 never move. */
   --ink-1: var(--root-ink-1);
@@ -105,67 +105,80 @@
   /* Surfaces */
   --surface-top: #ffffff;
   --ground: var(--root-ink-2);
-  --panel: var(--surface-top);
+  --panel: var(--root-ink-1);
   --raised: var(--surface-top);
   --overlay-surface: var(--surface-top);
   --control-bg: var(--surface-top);
   --control-hover: var(--root-ink-2);
-  --row-hover: var(--root-ink-2);
+  --row-hover: #f8f6f1;
   --row-selected: var(--root-ink-3);
   --line: var(--ink-6);
   --hairline: 0.5px;
   --focus-ring: var(--ink-10);
 
-  /* Primary action: ink-12 fill, ink-1 text. One per surface. */
-  --primary-bg: var(--ink-12);
-  --primary-fg: var(--ink-1);
-  --primary-hover: color-mix(in oklab, var(--primary-bg) 93%, var(--primary-fg));
+  /* Brand primary: Indigo-600 (#3A4FD1) with white contrast (6.5:1). */
+  --indigo-3: #e4ebfe;
+  --indigo-6: #a5bbff;
+  --indigo-9: #3a4fd1;
+  --indigo-10: #3245ac;
+  --indigo-11: #202e84;
+  --indigo-contrast: #ffffff;
 
-  /* Semantic hue scales (meaning only, never rank) */
-  --green-3: #e9f6ee;
-  --green-4: #d8efdf;
-  --green-6: #adddc0;
-  --green-9: #2e7d4f;
-  --green-10: #256a42;
-  --green-11: #1e623b;
+  --primary-bg: var(--indigo-9);
+  --primary-fg: var(--indigo-contrast);
+  --primary-hover: var(--indigo-10);
+
+  /* Semantic hue scales: Sage (success), Crimson (danger), Amber (warning), Sky (info), Coral (accent). */
+  --green-3: #ebfde8;
+  --green-4: #def2db;
+  --green-6: #aec5ab;
+  --green-9: #5b7457;
+  --green-10: #445941;
+  --green-11: #2e402c;
   --green-contrast: #ffffff;
 
-  --red-3: #fceceb;
-  --red-4: #f7d9d6;
-  --red-6: #e6aba5;
-  --red-9: #b33a2b;
-  --red-10: #9d3022;
-  --red-11: #a42c1e;
+  --red-3: #fef4f3;
+  --red-4: #ffe4e1;
+  --red-6: #ffa099;
+  --red-9: #c23b3b;
+  --red-10: #912727;
+  --red-11: #912727;
   --red-contrast: #ffffff;
 
-  --amber-3: #fdf4dc;
-  --amber-4: #f8e8bc;
-  --amber-6: #e4c77b;
-  --amber-9: #b57b00;
-  --amber-10: #9d6a00;
-  --amber-11: #754e00;
-  --amber-contrast: #21201c;
+  --amber-3: #fff5e8;
+  --amber-4: #ffe7c7;
+  --amber-6: #fcd090;
+  --amber-9: #e0a23a;
+  --amber-10: #b27901;
+  --amber-11: #6f4a03;
+  --amber-contrast: #1f1e1c;
 
-  --blue-3: #edf4fc;
-  --blue-6: #b7d2f0;
-  --blue-9: #2f6296;
-  --blue-11: #234d78;
+  --blue-3: #f0f8fe;
+  --blue-6: #b5ddff;
+  --blue-9: #4c93c9;
+  --blue-11: #1e5780;
   --blue-contrast: #ffffff;
 
-  /* Crisp tactile shadow ladder (light ink-12 RGB: 33 32 28). No big soft blurs. */
-  --shadow-ink: 33 32 28;
-  --shadow-button: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
+  --coral-3: #fff4f1;
+  --coral-6: #fec9bd;
+  --coral-9: #e2664b;
+  --coral-11: #8d2e1a;
+  --coral-contrast: #ffffff;
+
+  /* Crisp tactile shadow ladder (Graphite-900 RGB: 31 30 28). No big soft blurs. */
+  --shadow-ink: 31 30 28;
+  --shadow-button: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.11), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
   --shadow-primary: 0 0 0 1px var(--ink-1);
   --shadow-destructive: 0 0 0 1px var(--ink-1);
   --shadow-toggle: var(--shadow-button);
-  --shadow-card: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.08);
-  --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
+  --shadow-card: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.10), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.07);
+  --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.10);
   --shadow-panel: 0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
   --shadow-menu: 0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
   --shadow-popover: var(--shadow-menu);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14), 0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
   --shadow-badge: 0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent), 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
-  --backdrop: rgb(0 0 0 / 0.3);
+  --backdrop: rgb(31 30 28 / 0.3);
 
   /* Radii derived from --radius-control */
   --radius-control: 6px;
@@ -240,23 +253,23 @@
   --ring: var(--focus-ring);
   --radius: var(--radius-control);
 
-  /* Legacy app token aliases mapped to tactile scale */
+  /* Legacy app token aliases mapped to palette */
   --paper: var(--ground);
   --paper-deep: var(--ink-3);
   --paper-well: var(--raised);
   --ink: var(--ink-12);
   --ink-soft: var(--ink-11);
   --steel: var(--ink-10);
-  --chart-1: #21201c;
-  --chart-2: #63635e;
-  --chart-3: #b33a2b;
-  --chart-4: #8d8d86;
-  --chart-5: #494844;
-  --chart-6: #75756f;
-  --chart-7: #2f6296;
-  --chart-8: #2e7d4f;
-  --chart-9: #9a6c00;
-  --chart-10: #7451a6;
+  --chart-1: #1f1e1c;
+  --chart-2: #6b6f76;
+  --chart-3: #c23b3b;
+  --chart-4: #888681;
+  --chart-5: #54524e;
+  --chart-6: #6f6b63;
+  --chart-7: #3a4fd1;
+  --chart-8: #5b7457;
+  --chart-9: #b27901;
+  --chart-10: #e2664b;
   --gain: var(--green-11);
   --loss: var(--red-11);
   --rule: var(--line);
@@ -302,24 +315,24 @@
   }
 }
 
-/* Dark theme: colour and shadow only. Never changes padding, height, radius, or border width. */
+/* Dark theme: Graphite grounds + luminous Indigo/Sage/Crimson/Amber/Coral. Colour and shadow only. */
 .dark {
-  --root-ink-1: #111110;
-  --root-ink-2: #191918;
-  --root-ink-3: #222221;
-  --root-ink-4: #2a2a28;
-  --root-ink-5: #31312e;
-  --root-ink-6: #3b3a37;
-  --root-ink-7: #494844;
-  --root-ink-8: #62605b;
-  --root-ink-9: #6f6d66;
-  --root-ink-10: #85847d;
-  --root-ink-11: #b5b3ad;
-  --root-ink-12: #eeeeec;
-  --ink-a3: #f6f6f513;
-  --ink-a4: #fefef31b;
+  --root-ink-1: #1c1b19;
+  --root-ink-2: #22211e;
+  --root-ink-3: #2a2926;
+  --root-ink-4: #33312d;
+  --root-ink-5: #3d3b36;
+  --root-ink-6: #484540;
+  --root-ink-7: #58554f;
+  --root-ink-8: #6f6c65;
+  --root-ink-9: #878683;
+  --root-ink-10: #9d9b95;
+  --root-ink-11: #c4c1b9;
+  --root-ink-12: #f3f1ec;
+  --ink-a3: #f3f1ec13;
+  --ink-a4: #f3f1ec1c;
 
-  --ground: #080807;
+  --ground: #141311;
   --panel: var(--root-ink-1);
   --raised: var(--root-ink-2);
   --overlay-surface: var(--root-ink-2);
@@ -329,35 +342,52 @@
   --row-selected: var(--root-ink-4);
   --line: var(--ink-5);
 
-  --green-3: #13281c;
-  --green-4: #193524;
-  --green-6: #245037;
-  --green-9: #3b9661;
-  --green-10: #4aad73;
-  --green-11: #7dd3a0;
-  --green-contrast: #111110;
+  --indigo-3: #182154;
+  --indigo-6: #3245ac;
+  --indigo-9: #5b78fa;
+  --indigo-10: #7e9aff;
+  --indigo-11: #c9d6fe;
+  --indigo-contrast: #ffffff;
 
-  --red-3: #2c1513;
-  --red-4: #3b1b18;
-  --red-6: #692c26;
-  --red-9: #cc4c3e;
-  --red-10: #dc5b4d;
-  --red-11: #f08a7e;
+  --primary-bg: var(--indigo-9);
+  --primary-fg: var(--indigo-contrast);
+  --primary-hover: var(--indigo-10);
+
+  --green-3: #1a2818;
+  --green-4: #223420;
+  --green-6: #445941;
+  --green-9: #6e8a6a;
+  --green-10: #90aa8d;
+  --green-11: #cadfc6;
+  --green-contrast: #141311;
+
+  --red-3: #361214;
+  --red-4: #4a171a;
+  --red-6: #6d1216;
+  --red-9: #d95450;
+  --red-10: #f17771;
+  --red-11: #ffa099;
   --red-contrast: #ffffff;
 
-  --amber-3: #2a200b;
-  --amber-4: #382a0e;
-  --amber-6: #5d4515;
-  --amber-9: #e0a81e;
-  --amber-10: #ebb635;
-  --amber-11: #f0c965;
-  --amber-contrast: #111110;
+  --amber-3: #2e2009;
+  --amber-4: #3e2b0c;
+  --amber-6: #6f4a03;
+  --amber-9: #e0a23a;
+  --amber-10: #e5b46c;
+  --amber-11: #fcd090;
+  --amber-contrast: #141311;
 
-  --blue-3: #132030;
-  --blue-6: #254060;
-  --blue-9: #4f86c6;
-  --blue-11: #8fb2de;
-  --blue-contrast: #111110;
+  --blue-3: #102436;
+  --blue-6: #1e5780;
+  --blue-9: #6ba8d9;
+  --blue-11: #b5ddff;
+  --blue-contrast: #141311;
+
+  --coral-3: #38160e;
+  --coral-6: #8d2e1a;
+  --coral-9: #ec7e65;
+  --coral-11: #fec9bd;
+  --coral-contrast: #141311;
 
   /* One solid 0.5px outline + tight black drop. No lit top edge, no glow. */
   --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
@@ -371,18 +401,18 @@
   --shadow-popover: var(--shadow-menu);
   --shadow-modal: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-badge: 0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
-  --backdrop: rgb(0 0 0 / 0.9);
+  --backdrop: rgb(0 0 0 / 0.88);
 
-  --chart-1: #eeeeec;
-  --chart-2: #a09e97;
-  --chart-3: #e07064;
-  --chart-4: #7c7b74;
-  --chart-5: #5e5d58;
-  --chart-6: #6f6d66;
-  --chart-7: #8fb2de;
-  --chart-8: #82c69d;
-  --chart-9: #e5b93f;
-  --chart-10: #b49be0;
+  --chart-1: #f3f1ec;
+  --chart-2: #9da2a9;
+  --chart-3: #f17771;
+  --chart-4: #878683;
+  --chart-5: #6d6c69;
+  --chart-6: #a5a199;
+  --chart-7: #7e9aff;
+  --chart-8: #90aa8d;
+  --chart-9: #e0a23a;
+  --chart-10: #ec7e65;
 
   color-scheme: dark;
 }
@@ -390,7 +420,7 @@
 /* Surface step-shift classes: redeclare tactile tokens per parent surface so
    every control's fill, edge, and drop follow the surface underneath. */
 :root:not(.dark) .surface-panel {
-  --ink-1: var(--surface-top);
+  --ink-1: var(--root-ink-1);
   --line: var(--ink-6);
   --shadow-primary: 0 0 0 1px var(--ink-1);
   --shadow-destructive: 0 0 0 1px var(--ink-1);

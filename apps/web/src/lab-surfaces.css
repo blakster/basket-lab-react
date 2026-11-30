@@ -554,7 +554,7 @@ button:disabled {
 }
 
 .league-col.is-lead .league-tick {
-  background: var(--ink-12);
+  background: var(--indigo-9);
 }
 
 .league-col-head {
