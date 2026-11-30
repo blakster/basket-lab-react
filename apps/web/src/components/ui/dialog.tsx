@@ -238,7 +238,7 @@ const DialogContent = React.forwardRef<
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="dialog-close-desktop absolute top-4 right-4 grid size-[var(--control-h-icon)] place-items-center rounded-[var(--radius-control)] text-[var(--ink-10)] transition-[color,background-color,transform,scale] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:bg-[var(--row-selected)] hover:text-[var(--ink-12)] active:scale-[0.96] disabled:pointer-events-none touch-target [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="dialog-close-desktop absolute top-4 right-4 grid size-[var(--control-h-icon)] place-items-center rounded-[var(--radius-control)] text-[var(--ink-10)] transition-[color,background-color,transform] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:bg-[var(--row-selected)] hover:text-[var(--ink-12)] disabled:pointer-events-none touch-target [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>

@@ -208,10 +208,6 @@ button:disabled {
   }
 }
 
-.tactile-segmented-item:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
 .tactile-segmented-item[aria-current="page"],
 .tactile-segmented-item[aria-selected="true"],
 .tactile-segmented-item[aria-pressed="true"],
@@ -303,18 +299,6 @@ button:disabled {
 }
 
 /* Tactile status badge + live status dot */
-@keyframes status-dot-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  75%,
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-
 .status-dot {
   position: relative;
   display: inline-block;
@@ -323,15 +307,6 @@ button:disabled {
   border-radius: 999px;
   background: currentColor;
   flex-shrink: 0;
-}
-
-.status-dot.is-live::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: currentColor;
-  animation: status-dot-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 .status-plate {
@@ -584,11 +559,7 @@ button:disabled {
   height: 15px;
   color: var(--ink-10);
   flex-shrink: 0;
-  transition: transform var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
-}
-
-.league-col-trigger:active:not(:disabled) {
-  transform: scale(0.97);
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -598,7 +569,6 @@ button:disabled {
 
   .league-col-trigger:hover:not(:disabled) svg {
     color: var(--ink-12);
-    transform: translateX(2px);
   }
 }
 
@@ -1551,7 +1521,7 @@ button.basket-check[data-state="checked"] {
   line-height: var(--leading-body);
   font-weight: var(--font-weight-ui);
   color: var(--ink-11);
-  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
+  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1792,10 +1762,6 @@ button.basket-check[data-state="checked"] {
   border-radius: 999px;
   box-shadow: 0 0 0 1px rgb(var(--shadow-ink) / 0.14);
   transition: transform var(--dur-hover) var(--ease-out);
-}
-
-.swatch:active {
-  transform: scale(0.92);
 }
 
 .swatch[aria-pressed="true"] {
@@ -2320,7 +2286,6 @@ button.basket-check[data-state="checked"] {
     max-width: 100% !important;
     max-height: calc(100dvh - env(safe-area-inset-top) - 24px) !important;
     translate: none;
-    transform: none !important;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
     border-top: var(--hairline) solid var(--line);
     padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -2351,7 +2316,7 @@ button.basket-check[data-state="checked"] {
   }
 
   .dialog-content[data-state="open"] {
-    animation: sheet-rise-in 320ms var(--ease-out) both;
+    animation: sheet-rise-in 320ms var(--ease-drawer) both;
   }
 
   .dialog-content[data-state="closed"] {
@@ -2366,7 +2331,7 @@ button.basket-check[data-state="checked"] {
     position: absolute;
     left: 50%;
     top: -32px;
-    transform: translateX(-50%);
+    translate: -50% 0;
     display: grid;
     place-items: center;
     width: 88px;
@@ -2395,11 +2360,6 @@ button.basket-check[data-state="checked"] {
       inset 0 -0.5px 0 rgb(0 0 0 / 0.08),
       0 0 0 0.5px rgb(0 0 0 / 0.12),
       0 1px 2px rgb(0 0 0 / 0.28);
-    transition: transform var(--dur-hover) var(--ease-out);
-  }
-
-  .dialog-sheet-handle:active .dialog-sheet-pill {
-    transform: scale(0.94);
   }
 
   .editor-header {
@@ -2455,17 +2415,25 @@ button.basket-check[data-state="checked"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-dot.is-live::after {
-    animation: none;
-    display: none;
+  button:active:not(:disabled) {
+    transform: none !important;
+    scale: 1 !important;
+  }
+
+  [data-slot="progress-indicator"] {
+    transition: none !important;
+  }
+
+  .holding-toggle svg {
+    transition-property: color;
   }
 
   .dialog-content[data-state="open"] {
-    animation: dialog-overlay-in 150ms ease both;
+    animation: dialog-overlay-in 150ms var(--ease-out) both;
   }
 
   .dialog-content[data-state="closed"] {
-    animation: dialog-overlay-out 150ms ease both;
+    animation: dialog-overlay-out 150ms var(--ease-out) both;
   }
 }
 }
