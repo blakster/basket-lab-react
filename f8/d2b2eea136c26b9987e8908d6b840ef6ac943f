@@ -1,0 +1,35 @@
+apps/web/src/lib/portfolio/returns.prop.test.ts
+  ai_agent 1-187
+apps/web/src/state/searchRun.prop.test.ts
+  ai_agent 1-320
+apps/web/src/state/useNavQuery.prop.test.tsx
+  ai_agent 1-237
+apps/web/src/lib/api/insights.prop.test.ts
+  ai_agent 1-82
+apps/web/src/lib/backtest/performance.prop.test.ts
+  ai_agent 1-266
+apps/web/src/lib/motion.prop.test.ts
+  ai_agent 1-58
+apps/web/src/lib/ranking.prop.test.ts
+  ai_agent 1-111
+apps/web/src/components/ui/button.prop.test.tsx
+  ai_agent 1-154
+apps/web/src/state/navRun.prop.test.ts
+  ai_agent 1-280
+apps/web/src/lib/series.prop.test.ts
+  ai_agent 1-190
+apps/web/src/styles.prop.test.ts
+  ai_agent 1-112
+apps/web/src/components/FundSearch.prop.test.tsx
+  ai_agent 1-99
+apps/web/src/state/basketStore.prop.test.tsx
+  ai_agent 1-138
+apps/web/src/components/ui/dialog.prop.test.tsx
+  ai_agent 1-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f8d2b2eea136c26b9987e8908d6b840ef6ac943f",
+  "prompts": {}
+}
