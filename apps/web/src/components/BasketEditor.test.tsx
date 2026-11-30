@@ -111,12 +111,18 @@ describe("BasketEditor name gate", () => {
       dispatchEvent: vi.fn(),
     }));
     try {
+      vi.useFakeTimers();
       const api = openEditor(makeBasket("Nifty 50 Index"));
       fireEvent.change(nameInput(), { target: { value: "Mobile Saved Basket" } });
       const save = saveButton();
       fireEvent.pointerDown(save, { pointerId: 1, clientY: 600, button: 0 });
       fireEvent.pointerMove(save, { pointerId: 1, clientY: 608, button: 0 });
       fireEvent.pointerUp(save, { pointerId: 1, clientY: 608, button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(api.current!.editingId).toBe("edit-1");
+      expect(saveButton()).toBeInTheDocument();
       act(() => {
         fireEvent.click(save);
       });

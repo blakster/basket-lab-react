@@ -63,6 +63,7 @@ const DialogContent = React.forwardRef<
   const sheetRef = React.useRef<HTMLDivElement | null>(null)
   const closeRef = React.useRef<HTMLButtonElement | null>(null)
   const closeTimerRef = React.useRef<number | null>(null)
+  const resetTimerRef = React.useRef<number | null>(null)
   const dragState = React.useRef<{
     pointerId: number
     startY: number
@@ -78,8 +79,18 @@ const DialogContent = React.forwardRef<
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current)
       }
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current)
+      }
     }
   }, [])
+
+  const clearResetTimer = () => {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current)
+      resetTimerRef.current = null
+    }
+  }
 
   const setMergedRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -106,6 +117,7 @@ const DialogContent = React.forwardRef<
     const fromHandle = Boolean(target?.closest('[data-slot="dialog-sheet-handle"]'))
     const fromHeader = Boolean(target?.closest('[data-slot="dialog-header"], .editor-header'))
     if (!fromHandle && (!fromHeader || target?.closest(INTERACTIVE_SELECTOR))) return
+    clearResetTimer()
     if (sheetRef.current) sheetRef.current.style.transition = ""
     dragState.current = {
       pointerId: event.pointerId,
@@ -193,8 +205,9 @@ const DialogContent = React.forwardRef<
       }
       node.style.transition = "translate 400ms var(--ease-drawer)"
       node.style.translate = "0 0px"
-      closeTimerRef.current = window.setTimeout(() => {
-        closeTimerRef.current = null
+      clearResetTimer()
+      resetTimerRef.current = window.setTimeout(() => {
+        resetTimerRef.current = null
         if (sheetRef.current) {
           sheetRef.current.style.transition = ""
           sheetRef.current.style.translate = ""

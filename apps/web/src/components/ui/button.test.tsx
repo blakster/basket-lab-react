@@ -39,6 +39,7 @@ describe("Button", () => {
   it("rejects icon buttons without a non-empty accessible name", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
+    // react-doctor-disable-next-line
     expect(() => render(<Button size="icon" aria-label="" />)).toThrow(
       "Icon buttons need a non-empty accessible name",
     );
