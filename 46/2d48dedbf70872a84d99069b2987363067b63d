@@ -1,0 +1,34 @@
+apps/web/bench/portfolio.bench.ts
+  s_efaf004a376420::t_f6b0c8ab2a072c 177-187,189-191,213,215,225,230-242,247,255
+  s_efaf004a376420::t_3dfa1e02fd52e7 1-176,188,192-212,214,216-224,226-229,243-246,248-254,256-375
+apps/web/bench/fixtures.ts
+  s_efaf004a376420::t_7f0b37ccf60c92 1-268,270-317
+  s_efaf004a376420::t_a29fbf2f0a09af 269
+apps/web/bench/risk-ranking.bench.ts
+  s_efaf004a376420::t_a2cd4dbdec1ce8 1-38,41-73,75-81,83-146
+  s_efaf004a376420::t_06d759c86be8c2 39-40,74,82
+apps/web/package.json
+  s_efaf004a376420::t_8b90043ad59bcd 12
+apps/web/bench/baseline.json
+  s_efaf004a376420::t_0fd446ac9e0384 1-1184
+apps/web/bench/nav-api-cache.bench.ts
+  s_efaf004a376420::t_1e9e7551417bf7 1-104
+apps/web/bench/pipeline.bench.tsx
+  s_efaf004a376420::t_6429fb670a6651 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "462d48dedbf70872a84d99069b2987363067b63d",
+  "prompts": {},
+  "sessions": {
+    "s_efaf004a376420": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d47-7028-77f3-8603-72216555947f",
+        "model": "swe-2.1"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
