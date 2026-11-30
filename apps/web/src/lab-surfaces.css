@@ -298,6 +298,14 @@ button:disabled {
   box-shadow: var(--shadow-button);
 }
 
+@media (pointer: coarse) {
+  .app-header-meta button.theme-toggle {
+    min-height: 44px;
+    height: 44px;
+    width: 44px;
+  }
+}
+
 /* Tactile status badge + live status dot */
 .status-dot {
   position: relative;
