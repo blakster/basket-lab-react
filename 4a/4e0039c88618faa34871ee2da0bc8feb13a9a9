@@ -1,0 +1,27 @@
+apps/api/tests/test_invariant_filing_status.py
+  s_e5ac7d5f0c71e6::t_cb558e131c369c 86
+apps/api/tests/test_invariant_health_commission.py
+  s_e5ac7d5f0c71e6::t_cb558e131c369c 124
+  s_e5ac7d5f0c71e6::t_307ab88ede98a9 97,101
+  s_e5ac7d5f0c71e6::t_29e0fc13475f0a 1-96,98-100,102-123,125-162
+apps/api/tests/test_invariant_portfolio.py
+  s_e5ac7d5f0c71e6::t_cb558e131c369c 68,125
+apps/api/tests/test_invariant_insights.py
+  s_e5ac7d5f0c71e6::t_cb558e131c369c 32,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4a4e0039c88618faa34871ee2da0bc8feb13a9a9",
+  "prompts": {},
+  "sessions": {
+    "s_e5ac7d5f0c71e6": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a22d50-4d8f-76c8-85c7-73521c08d621",
+        "model": "swe-2.1"
+      },
+      "human_author": "Vansh Aggarwal <vanshaggarwal2004@gmail.com>"
+    }
+  }
+}
