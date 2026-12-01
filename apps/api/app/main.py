@@ -1,6 +1,5 @@
 import json
 import tempfile
-import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app.cas_routes import router as cas_router
-from app.db import connect_db, init_db
+from app.db import WRITE_LOCK, connect_db, init_db
 from app.filing_status import filing_statuses, serialize_filing_status
 from app.ingest.cas import _IMPORT_LOCK as IMPORT_LOCK
 from app.ingest.ensure import ensure_filings, scheme_codes_from_body
@@ -187,9 +186,8 @@ async def post_insights(request: Request):
     return compute_insights(request.app.state.db, body, filings_by_code=statuses)
 
 
-# Serialize ingest writers sharing app.state.db so concurrent threadpool
-# requests never interleave delete/insert/commit sequences on the same connection.
-_INGEST_LOCK = threading.Lock()
+# Same lock as CAS and manual writes: they share app.state.db.
+_INGEST_LOCK = WRITE_LOCK
 
 
 def _locked_run_ingest(db, *, month, files, notes, master):

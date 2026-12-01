@@ -1,5 +1,10 @@
 import sqlite3
+import threading
 from pathlib import Path
+
+# One connection is shared by the API. A rollback belongs to that connection,
+# so every writer takes this lock.
+WRITE_LOCK = threading.Lock()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schemes (

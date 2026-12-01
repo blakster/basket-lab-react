@@ -204,8 +204,10 @@ _IMPORT_LOCK = threading.Lock()
 
 
 def write_statement(conn, rows, import_id):
+    from app.db import WRITE_LOCK
+
     counts = {}
-    with conn:
+    with WRITE_LOCK, conn:
         counts["accountsInserted"] = _insert_ignore(
             conn, "accounts", "id,provider,label", rows["accounts"]
         )

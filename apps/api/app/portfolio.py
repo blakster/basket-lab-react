@@ -145,6 +145,13 @@ def _positive(name: str, value: object) -> float:
 
 
 def add_manual_transaction(conn: sqlite3.Connection, body: object) -> dict:
+    from app.db import WRITE_LOCK
+
+    with WRITE_LOCK:
+        return _add_manual_transaction(conn, body)
+
+
+def _add_manual_transaction(conn: sqlite3.Connection, body: object) -> dict:
     if not isinstance(body, dict):
         raise ValueError("Request body must be a JSON object.")
     kind = str(body.get("kind") or "").strip()
@@ -233,6 +240,13 @@ def add_manual_transaction(conn: sqlite3.Connection, body: object) -> dict:
 
 
 def delete_manual_transaction(conn: sqlite3.Connection, tx_id: str) -> bool:
+    from app.db import WRITE_LOCK
+
+    with WRITE_LOCK:
+        return _delete_manual_transaction(conn, tx_id)
+
+
+def _delete_manual_transaction(conn: sqlite3.Connection, tx_id: str) -> bool:
     row = conn.execute(
         "SELECT import_id FROM transactions WHERE id = ?", (tx_id,)
     ).fetchone()

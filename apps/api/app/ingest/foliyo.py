@@ -203,7 +203,7 @@ def _mix_rows(scheme: str, as_of: str, payload: dict[str, Any]) -> list[dict[str
             if mapped:
                 rows.append(mapped)
                 if mapped["label"] == "debt":
-                    debt_pct = mapped["weight_pct"]
+                    debt_pct += float(mapped["weight_pct"])
         market_cap = asset_block.get("market_cap") if isinstance(asset_block, dict) else None
         if isinstance(market_cap, list):
             for item in market_cap:

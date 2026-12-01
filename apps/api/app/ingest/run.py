@@ -42,18 +42,22 @@ def run_ingest(
     )
 
     for path in files:
+        wrote = False
         try:
             rows = rows_from_path(Path(path))
             rows = join_scheme_codes(rows, joiner, month=month)
             if not rows:
                 raise ValueError(f"{Path(path).name}: no rows with scheme_code")
+            wrote = True
             load_holdings(conn, rows)
             files_ok += 1
         except Exception:
             # A file write is all or nothing even though ingest continues with
             # the next file; otherwise the final audit commit can keep a
-            # partial DELETE left open by the failed file.
-            conn.rollback()
+            # partial DELETE left open by the failed file. A parse error
+            # never wrote, so it must not roll back another request's rows.
+            if wrote:
+                conn.rollback()
             files_failed += 1
 
     finished_at = datetime.now(timezone.utc).isoformat()
