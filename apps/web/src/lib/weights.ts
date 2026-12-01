@@ -46,6 +46,29 @@ function round2(n: number): number {
   return parseFloat(n.toFixed(2));
 }
 
+function allocateCents(weights: number[], totalCents: number): number[] {
+  if (totalCents <= 0 || weights.length === 0) return weights.map(() => 0);
+  const weightCents = weights.map((weight) =>
+    Math.max(0, Math.round(weight * 100)),
+  );
+  const totalWeight = weightCents.reduce((sum, weight) => sum + weight, 0);
+  const share =
+    totalWeight > 0
+      ? weightCents.map((weight) => (totalCents * weight) / totalWeight)
+      : weights.map(() => totalCents / weights.length);
+  const cents = share.map((value) => Math.floor(value));
+  let remainder = totalCents - cents.reduce((sum, value) => sum + value, 0);
+  const order = share
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (const { index } of order) {
+    if (remainder <= 0) break;
+    cents[index]! += 1;
+    remainder -= 1;
+  }
+  return cents.map((value) => value / 100);
+}
+
 export function applyWeightChange(
   funds: FundLine[],
   id: string,
@@ -53,7 +76,7 @@ export function applyWeightChange(
 ): FundLine[] {
   const result = funds.map((f) => ({ ...f }));
   const target = result.find((f) => f.schemeCode === id);
-  if (!target) return result;
+  if (!target || target.locked) return result;
 
   const otherLocked = result
     .filter((f) => f.schemeCode !== id && f.locked)
@@ -72,21 +95,17 @@ export function applyWeightChange(
   );
 
   if (hasWeightOverflow(overflow) && unlockedOthers.length > 0) {
-    const totalUnlockedWeight = unlockedOthers.reduce(
-      (sum, f) => sum + f.weight,
+    const unlockedCents = Math.max(
       0,
+      Math.round((100 - target.weight - otherLocked) * 100),
     );
-    if (totalUnlockedWeight > 0) {
-      for (const f of unlockedOthers) {
-        const proportion = f.weight / totalUnlockedWeight;
-        f.weight = round2(Math.max(0, f.weight - overflow * proportion));
-      }
-    } else if (overflow < 0) {
-      const share = Math.abs(overflow) / unlockedOthers.length;
-      for (const f of unlockedOthers) {
-        f.weight = round2(f.weight + share);
-      }
-    }
+    const allocated = allocateCents(
+      unlockedOthers.map((f) => f.weight),
+      unlockedCents,
+    );
+    unlockedOthers.forEach((f, index) => {
+      f.weight = allocated[index]!;
+    });
   }
 
   return result;

@@ -10,65 +10,11 @@
 
 @theme {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
-  --color-ink-1: var(--ink-1);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
-  --color-ink-4: var(--ink-4);
-  --color-ink-5: var(--ink-5);
-  --color-ink-6: var(--ink-6);
-  --color-ink-7: var(--ink-7);
-  --color-ink-8: var(--ink-8);
-  --color-ink-9: var(--ink-9);
-  --color-ink-10: var(--ink-10);
-  --color-ink-11: var(--ink-11);
-  --color-ink-12: var(--ink-12);
-  --color-line: var(--line);
-  --color-focus-ring: var(--focus-ring);
-  --color-panel: var(--panel);
-  --color-raised: var(--raised);
-  --color-overlay: var(--overlay-surface);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-gain: var(--gain);
-  --color-loss: var(--loss);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-chart-6: var(--chart-6);
-  --color-chart-7: var(--chart-7);
-  --color-chart-8: var(--chart-8);
-  --color-chart-9: var(--chart-9);
-  --color-chart-10: var(--chart-10);
   --radius-sm: var(--radius-sm);
-  --radius-md: var(--radius-control);
-  --radius-lg: var(--radius-container);
-  --radius-xl: var(--radius-feature);
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 :root {
@@ -81,7 +27,6 @@
   --root-ink-6: #dad9d6;
   --root-ink-7: #cfceca;
   --root-ink-8: #bcbbb5;
-  --root-ink-9: #8d8d86;
   --root-ink-10: #75756f;
   --root-ink-11: #63635e;
   --root-ink-12: #21201c;
@@ -97,7 +42,6 @@
   --ink-6: var(--root-ink-6);
   --ink-7: var(--root-ink-7);
   --ink-8: var(--root-ink-8);
-  --ink-9: var(--root-ink-9);
   --ink-10: var(--root-ink-10);
   --ink-11: var(--root-ink-11);
   --ink-12: var(--root-ink-12);
@@ -123,15 +67,10 @@
 
   /* Semantic hue scales (meaning only, never rank) */
   --green-3: #e9f6ee;
-  --green-4: #d8efdf;
-  --green-6: #adddc0;
   --green-9: #2e7d4f;
-  --green-10: #256a42;
   --green-11: #1e623b;
-  --green-contrast: #ffffff;
 
   --red-3: #fceceb;
-  --red-4: #f7d9d6;
   --red-6: #e6aba5;
   --red-9: #b33a2b;
   --red-10: #9d3022;
@@ -139,18 +78,7 @@
   --red-contrast: #ffffff;
 
   --amber-3: #fdf4dc;
-  --amber-4: #f8e8bc;
-  --amber-6: #e4c77b;
-  --amber-9: #b57b00;
-  --amber-10: #9d6a00;
   --amber-11: #754e00;
-  --amber-contrast: #21201c;
-
-  --blue-3: #edf4fc;
-  --blue-6: #b7d2f0;
-  --blue-9: #2f6296;
-  --blue-11: #234d78;
-  --blue-contrast: #ffffff;
 
   /* Crisp tactile shadow ladder (light ink-12 RGB: 33 32 28). No big soft blurs. */
   --shadow-ink: 33 32 28;
@@ -162,14 +90,12 @@
   --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
   --shadow-panel: 0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015), 0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
   --shadow-menu: 0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
-  --shadow-popover: var(--shadow-menu);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14), 0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
   --shadow-badge: 0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent), 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
   --backdrop: rgb(0 0 0 / 0.3);
 
   /* Radii derived from --radius-control */
   --radius-control: 6px;
-  --radius-xs: calc(var(--radius-control) / 2);
   --radius-sm: calc(var(--radius-control) - 2px);
   --radius-container: calc(var(--radius-control) + 2px);
   --radius-feature: calc(var(--radius-container) * 1.5);
@@ -182,12 +108,9 @@
   --control-h-inline: 24px;
   --control-h-icon: 22px;
   --badge-h: 20px;
-  --key-chip: 18px;
-  --row-h: 38px;
 
   /* Type */
   --sans: "IBM Plex Sans", system-ui, sans-serif;
-  --condensed: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-weight-ui: 500;
   --text-meta: 12px;
@@ -200,49 +123,21 @@
   --leading-section: 28px;
   --text-figure: 24px;
   --leading-figure: 32px;
-  --text-display: 32px;
-  --leading-display: 40px;
   --text-field: var(--text-body);
   --tracking-label: -0.01em;
   --tracking-display: -0.02em;
-  --display-weight: 500;
-  --display-tracking: -0.02em;
 
   /* Motion durations */
   --dur-hover: 150ms;
-  --dur-swap: 200ms;
-  --dur-modal: 240ms;
   --dur-move: 300ms;
   --duration-press: 150ms;
   --duration-ui: 150ms;
-  --duration-exit: 200ms;
-  --duration-sheet: 320ms;
   --press-scale: 0.97;
 
   /* shadcn & app semantic aliases */
-  --background: var(--ground);
-  --foreground: var(--ink-12);
-  --card: var(--raised);
-  --card-foreground: var(--ink-12);
-  --popover: var(--overlay-surface);
-  --popover-foreground: var(--ink-12);
-  --primary: var(--primary-bg);
-  --primary-foreground: var(--primary-fg);
-  --secondary: var(--control-bg);
-  --secondary-foreground: var(--ink-12);
-  --muted: var(--ink-3);
-  --muted-foreground: var(--ink-11);
-  --accent: var(--ink-3);
-  --accent-foreground: var(--ink-12);
-  --destructive: var(--red-9);
-  --border: var(--line);
-  --input: var(--ink-3);
-  --ring: var(--focus-ring);
-  --radius: var(--radius-control);
 
   /* Legacy app token aliases mapped to tactile scale */
   --paper: var(--ground);
-  --paper-deep: var(--ink-3);
   --paper-well: var(--raised);
   --ink: var(--ink-12);
   --ink-soft: var(--ink-11);
@@ -261,20 +156,11 @@
   --loss: var(--red-11);
   --rule: var(--line);
   --rule-faint: color-mix(in srgb, var(--line) 70%, transparent);
-  --plate: var(--green-3);
-  --plate-ink: var(--green-11);
-  --on-loss: var(--red-contrast);
-  --focus: var(--focus-ring);
   --ink-wash: var(--ink-3);
   --ink-wash-soft: var(--ink-2);
-  --overlay: var(--backdrop);
   --shadow-border: 0 0 0 var(--hairline) var(--line);
-  --umbra: var(--shadow-modal);
   --r-sm: var(--radius-sm);
-  --r-md: var(--radius-control);
-  --r-lg: var(--radius-container);
   --r-btn: var(--radius-control);
-  --space: 1.15rem;
 
   color-scheme: light;
   color: var(--ink-12);
@@ -288,7 +174,6 @@
 @media screen and (max-width: 47.99rem) {
   :root {
     --control-h: 44px;
-    --row-h: 44px;
     --text-body: 15px;
     --leading-body: 24px;
     --text-meta: 15px;
@@ -312,7 +197,6 @@
   --root-ink-6: #3b3a37;
   --root-ink-7: #494844;
   --root-ink-8: #62605b;
-  --root-ink-9: #6f6d66;
   --root-ink-10: #85847d;
   --root-ink-11: #b5b3ad;
   --root-ink-12: #eeeeec;
@@ -330,15 +214,10 @@
   --line: var(--ink-5);
 
   --green-3: #13281c;
-  --green-4: #193524;
-  --green-6: #245037;
   --green-9: #3b9661;
-  --green-10: #4aad73;
   --green-11: #7dd3a0;
-  --green-contrast: #111110;
 
   --red-3: #2c1513;
-  --red-4: #3b1b18;
   --red-6: #692c26;
   --red-9: #cc4c3e;
   --red-10: #dc5b4d;
@@ -346,18 +225,7 @@
   --red-contrast: #ffffff;
 
   --amber-3: #2a200b;
-  --amber-4: #382a0e;
-  --amber-6: #5d4515;
-  --amber-9: #e0a81e;
-  --amber-10: #ebb635;
   --amber-11: #f0c965;
-  --amber-contrast: #111110;
-
-  --blue-3: #132030;
-  --blue-6: #254060;
-  --blue-9: #4f86c6;
-  --blue-11: #8fb2de;
-  --blue-contrast: #111110;
 
   /* One solid 0.5px outline + tight black drop. No lit top edge, no glow. */
   --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5);
@@ -368,7 +236,6 @@
   --shadow-table: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-panel: 0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-menu: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
-  --shadow-popover: var(--shadow-menu);
   --shadow-modal: 0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-badge: 0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --backdrop: rgb(0 0 0 / 0.9);

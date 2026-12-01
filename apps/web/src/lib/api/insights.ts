@@ -46,12 +46,6 @@ export type OverlapName = {
   minWeight: number;
 };
 
-export type FundMetric = {
-  schemeCode: string;
-  aumCr: number | null;
-  turnover: number | null;
-};
-
 export type InsightsBasket = {
   id: string;
   missingSchemes: string[];
@@ -67,7 +61,6 @@ export type InsightsBasket = {
   peIncomplete: boolean;
   aumCr?: number | null;
   turnover?: number | null;
-  fundMetrics?: FundMetric[];
   filings?: FilingStatus[];
   filingCoverage?: FilingCoverage;
   filingAsOf?: string | null;

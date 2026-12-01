@@ -17,6 +17,7 @@ import {
   searchPhase,
   searchStatus,
   searchStale,
+  stepActiveIndex,
   typeQuery,
 } from "../state/searchRun";
 import type { SearchHit } from "../types";
@@ -25,11 +26,6 @@ type FundSearchProps = {
   onSelect: (hit: SearchHit) => void;
   selectedCodes?: string[];
 };
-
-function stepActiveIndex(index: number, delta: number, count: number): number {
-  if (index < 0) return delta > 0 ? 0 : count - 1;
-  return (index + delta + count) % count;
-}
 
 function firstAddableIndex(hits: SearchHit[], selectedCodes: string[]): number {
   const index = hits.findIndex(

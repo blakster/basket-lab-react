@@ -13,8 +13,6 @@ export type LabStatus = { kind: LabStatusKind; detail?: string };
 export type StatusSource = "search" | "insights";
 
 export const READY_STATUS: LabStatus = { kind: "ready" };
-export const IDLE_STATUS: LabStatus = { kind: "idle" };
-
 const STATUS_PRIORITY: Record<LabStatusKind, number> = {
   "bad-range": 7,
   "no-nav": 6,
@@ -26,7 +24,7 @@ const STATUS_PRIORITY: Record<LabStatusKind, number> = {
   ready: 0,
 };
 
-export function pickStatus(parts: LabStatus[]): LabStatus {
+export function pickStatus(parts: [LabStatus, ...LabStatus[]]): LabStatus {
   return parts.reduce((best, cur) =>
     STATUS_PRIORITY[cur.kind] > STATUS_PRIORITY[best.kind] ? cur : best,
   );

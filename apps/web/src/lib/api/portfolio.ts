@@ -164,14 +164,10 @@ export type PortfolioHealthResponse = {
 };
 
 export type CasImportResult = {
-  importId: string;
-  accountsInserted: number;
-  instrumentsInserted: number;
   imported: number;
   duplicates: number;
   skipped: number;
   snapshotsWritten: number;
-  statementPeriod: unknown;
   warnings?: string[];
 };
 

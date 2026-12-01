@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.filing_status import FilingStatus, record_filing_status
-from app.ingest.excel import extract_sheet_metrics
+from app.ingest.excel import rows_and_metrics_from_excel
 from app.ingest.parse import load_fundamentals, load_holdings, replace_scheme_holdings
 from app.ingest.run import rows_from_path
 
@@ -20,33 +20,17 @@ def reject_filing(name: str, size: int) -> str | None:
     return None
 
 
-def upload_filing(conn, scheme_code: str, path: Path, *, month: str) -> FilingStatus:
-    from openpyxl import load_workbook
-
-    message = reject_filing(path.name, path.stat().st_size)
-    if message:
-        raise ValueError(message)
-    suffix = path.suffix.lower()
+def _rows_and_metrics(path: Path, suffix: str) -> tuple[list[dict], dict[str, object]]:
+    empty: dict[str, object] = {"as_of": None, "aum_cr": None, "turnover": None}
     try:
-        rows = rows_from_path(path)
+        if suffix in {".xlsx", ".xlsm", ".xls"}:
+            return rows_and_metrics_from_excel(path)
+        return rows_from_path(path), empty
     except ValueError:
-        rows = []
-    metrics: dict[str, object] = {"as_of": None, "aum_cr": None, "turnover": None}
-    if suffix in {".xlsx", ".xlsm", ".xls"}:
-        wb = load_workbook(path, data_only=True, read_only=True)
-        try:
-            for name in wb.sheetnames:
-                extra = extract_sheet_metrics(wb[name])
-                for key in metrics:
-                    if extra.get(key) is not None:
-                        metrics[key] = extra[key]
-        finally:
-            wb.close()
-    if not rows:
-        raise FileNotFoundError("No holdings table in this file.")
-    as_of = metrics["as_of"] or next((r.get("as_of") for r in rows if r.get("as_of")), None)
-    if not as_of:
-        as_of = f"{month}-01"
+        return [], empty
+
+
+def _prepare_rows(rows: list[dict], scheme_code: str, as_of: str) -> list[dict]:
     for rec in rows:
         rec["scheme_code"] = scheme_code
         rec["as_of"] = as_of
@@ -56,14 +40,36 @@ def upload_filing(conn, scheme_code: str, path: Path, *, month: str) -> FilingSt
         rec.setdefault("rating", None)
         rec.setdefault("market_cap_bucket", None)
         rec.setdefault("isin", rec.get("isin"))
-    replace_scheme_holdings(conn, scheme_code)
-    load_holdings(conn, rows)
-    load_fundamentals(conn, as_of, scheme_code, aum_cr=metrics["aum_cr"], turnover=metrics["turnover"])
+    return rows
+
+
+def upload_filing(conn, scheme_code: str, path: Path, *, month: str) -> FilingStatus:
+    message = reject_filing(path.name, path.stat().st_size)
+    if message:
+        raise ValueError(message)
+    suffix = path.suffix.lower()
+    rows, metrics = _rows_and_metrics(path, suffix)
+    if not rows:
+        raise FileNotFoundError("No holdings table in this file.")
+    as_of = metrics["as_of"] or next((r.get("as_of") for r in rows if r.get("as_of")), None)
+    if not as_of:
+        as_of = f"{month}-01"
+    with conn:
+        replace_scheme_holdings(conn, scheme_code, commit=False)
+        load_holdings(conn, _prepare_rows(rows, scheme_code, str(as_of)), commit=False)
+        load_fundamentals(
+            conn,
+            str(as_of),
+            scheme_code,
+            commit=False,
+            aum_cr=metrics["aum_cr"],
+            turnover=metrics["turnover"],
+        )
     state = "fresh" if str(as_of).startswith(month) else "stale"
     now = datetime.now(timezone.utc).isoformat()
     status = FilingStatus(
         scheme_code=scheme_code, state=state, requested_month=month,
-        attempted_at=now, finished_at=now, as_of=as_of, amc=None,
+        attempted_at=now, finished_at=now, as_of=str(as_of), amc=None,
         source_url=None, reason="user upload",
     )
     record_filing_status(conn, status)

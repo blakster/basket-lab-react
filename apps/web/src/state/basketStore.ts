@@ -9,7 +9,7 @@ import {
 import defaults from "../data/defaults.json";
 import { ensureFilings } from "../lib/api/insights";
 import { isWeightBalanced } from "../lib/weights";
-import type { Basket, LabSettings } from "../types";
+import type { Basket, FundLine, LabSettings } from "../types";
 
 const STORAGE_KEY = "basket-lab-v1";
 
@@ -27,19 +27,97 @@ function withFallbackNames(baskets: Basket[]): Basket[] {
   );
 }
 
-function loadPersisted(): { settings: LabSettings; baskets: Basket[] } {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validSettings(value: unknown): value is LabSettings {
+  if (!isRecord(value)) return false;
+  const periods = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"];
+  return (
+    (value.mode === "lumpsum" || value.mode === "sip") &&
+    typeof value.amount === "number" &&
+    Number.isFinite(value.amount) &&
+    typeof value.period === "string" &&
+    periods.includes(value.period) &&
+    (typeof value.customStart === "string" || value.customStart === null) &&
+    (typeof value.customEnd === "string" || value.customEnd === null)
+  );
+}
+
+// Absent isin and locked are repaired, not rejected: dropping a basket here
+// is permanent once the next save overwrites localStorage.
+function readFund(value: unknown): FundLine | null {
+  if (!isRecord(value)) return null;
+  const { schemeCode, schemeName, weight, isin, locked } = value;
+  if (
+    typeof schemeCode !== "string" ||
+    typeof schemeName !== "string" ||
+    typeof weight !== "number" ||
+    !Number.isFinite(weight) ||
+    (isin != null && typeof isin !== "string") ||
+    (locked !== undefined && typeof locked !== "boolean")
+  ) {
+    return null;
+  }
+  return { schemeCode, schemeName, isin: isin ?? null, weight, locked: locked ?? false };
+}
+
+function readBasket(value: unknown): Basket | null {
+  if (!isRecord(value)) return null;
+  const { id, name, color, active } = value;
+  if (
+    typeof id !== "string" ||
+    typeof name !== "string" ||
+    typeof color !== "string" ||
+    typeof active !== "boolean" ||
+    !Array.isArray(value.funds)
+  ) {
+    return null;
+  }
+  const funds = value.funds.map(readFund);
+  if (funds.some((fund) => fund === null)) return null;
+  const lines = funds as FundLine[];
+  if (new Set(lines.map((fund) => fund.schemeCode)).size !== lines.length) return null;
+  return { id, name, color, active, funds: lines };
+}
+
+export function parsePersistedLab(raw: string | null): {
+  settings: LabSettings;
+  baskets: Basket[];
+} {
   const fallback = cloneDefaults();
+  if (!raw) return fallback;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as {
-      settings?: LabSettings;
-      baskets?: Basket[];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isRecord(parsed)) return fallback;
+    const seenIds = new Set<string>();
+    const baskets = Array.isArray(parsed.baskets)
+      ? parsed.baskets.flatMap((value) => {
+          const basket = readBasket(value);
+          if (!basket || seenIds.has(basket.id)) return [];
+          seenIds.add(basket.id);
+          return [basket];
+        })
+      : [];
+    return {
+      settings: validSettings(parsed.settings)
+        ? parsed.settings
+        : fallback.settings,
+      baskets: baskets.length
+        ? withFallbackNames(baskets)
+        : fallback.baskets,
     };
-    if (!parsed.settings || !Array.isArray(parsed.baskets)) return fallback;
-    return { settings: parsed.settings, baskets: withFallbackNames(parsed.baskets) };
   } catch {
     return fallback;
+  }
+}
+
+function loadPersisted(): { settings: LabSettings; baskets: Basket[] } {
+  try {
+    return parsePersistedLab(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return cloneDefaults();
   }
 }
 

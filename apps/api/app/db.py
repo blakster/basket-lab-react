@@ -100,6 +100,16 @@ CREATE TABLE IF NOT EXISTS snapshots (
   value REAL NOT NULL,
   PRIMARY KEY (date, account_id, instrument_id)
 );
+CREATE INDEX IF NOT EXISTS holdings_scheme_as_of
+  ON holdings (scheme_code, as_of);
+CREATE INDEX IF NOT EXISTS mixes_scheme_as_of_kind
+  ON mixes (scheme_code, as_of, kind);
+CREATE INDEX IF NOT EXISTS fundamentals_scheme_as_of
+  ON fundamentals (scheme_code, as_of);
+CREATE INDEX IF NOT EXISTS snapshots_position
+  ON snapshots (account_id, instrument_id, date);
+CREATE INDEX IF NOT EXISTS transactions_instrument_date
+  ON transactions (instrument_id, date);
 """
 
 

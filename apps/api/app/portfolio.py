@@ -43,22 +43,21 @@ def portfolio(conn: sqlite3.Connection, master: SchemeMaster | None = None) -> d
         {"id": row["id"], "provider": row["provider"], "label": row["label"]}
         for row in conn.execute("SELECT id, provider, label FROM accounts ORDER BY id")
     ]
-    instruments = []
-    for row in conn.execute(
-        "SELECT id, kind, name, isin, symbol FROM instruments ORDER BY name, id"
-    ):
-        instruments.append(
-            {
-                "id": row["id"],
-                "kind": row["kind"],
-                "name": row["name"],
-                "isin": row["isin"],
-                "symbol": row["symbol"],
-                "schemeCode": scheme_code_for_instrument(
-                    row["id"], row["isin"], master, row["name"]
-                ),
-            }
+    instruments = [
+        {
+            "id": row["id"],
+            "kind": row["kind"],
+            "name": row["name"],
+            "isin": row["isin"],
+            "symbol": row["symbol"],
+            "schemeCode": scheme_code_for_instrument(
+                row["id"], row["isin"], master, row["name"]
+            ),
+        }
+        for row in conn.execute(
+            "SELECT id, kind, name, isin, symbol FROM instruments ORDER BY name, id"
         )
+    ]
     transactions = [
         {
             "id": row["id"],
@@ -105,7 +104,6 @@ def _duplicate(
     kind: str,
     units: float,
     amount: float,
-    manual_only: bool = False,
 ) -> sqlite3.Row | None:
     # CAS files SIPs under their own kind; a hand-entered SIP is a buy. The
     # same fund can carry different ids (amfi: vs isin:), so match on ISIN too.
@@ -130,31 +128,7 @@ def _duplicate(
     if isin:
         params.append(isin)
     params += [day, normalized, units, amount]
-    if manual_only:
-        sql += " AND t.import_id = ?"
-        params.append(MANUAL_IMPORT_ID)
     return conn.execute(sql + " LIMIT 1", params).fetchone()
-
-
-def manual_transaction_duplicate(
-    conn: sqlite3.Connection,
-    *,
-    instrument_id: str,
-    day: str,
-    kind: str,
-    units: float,
-    amount: float,
-) -> sqlite3.Row | None:
-    """CAS import guard: a statement row already entered by hand must not land twice."""
-    return _duplicate(
-        conn,
-        instrument_id=instrument_id,
-        day=day,
-        kind=kind,
-        units=units,
-        amount=amount,
-        manual_only=True,
-    )
 
 
 def _positive(name: str, value: object) -> float:

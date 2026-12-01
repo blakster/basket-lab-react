@@ -11,9 +11,9 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from app.db import init_db
-from app.ingest.excel import sheet_to_csv_rows
+from app.ingest.excel import rows_and_metrics_from_excel
 from app.ingest.parse import load_holdings, parse_holdings_csv
-from app.ingest.scheme_master import CACHE_NAME, SchemeMaster, join_scheme_codes
+from app.ingest.scheme_master import SchemeMaster, join_scheme_codes
 
 AMFI_PORTFOLIO_URL = "https://www.amfiindia.com/online-center/portfolio-disclosure"
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -35,16 +35,11 @@ def run_ingest(
     started_at = datetime.now(timezone.utc).isoformat()
     files_ok = 0
     files_failed = 0
-    if master is not None:
-        joiner = master
-    else:
-        cache = REPO_ROOT / "data" / CACHE_NAME
-        if cache.exists():
-            joiner = SchemeMaster.from_csv_text(
-                cache.read_text(encoding="utf-8", errors="replace")
-            )
-        else:
-            joiner = SchemeMaster.from_rows([])
+    joiner = (
+        master
+        if master is not None
+        else SchemeMaster.load_cached(REPO_ROOT / "data", fetch=False)
+    )
 
     for path in files:
         try:
@@ -55,6 +50,10 @@ def run_ingest(
             load_holdings(conn, rows)
             files_ok += 1
         except Exception:
+            # A file write is all or nothing even though ingest continues with
+            # the next file; otherwise the final audit commit can keep a
+            # partial DELETE left open by the failed file.
+            conn.rollback()
             files_failed += 1
 
     finished_at = datetime.now(timezone.utc).isoformat()
@@ -121,10 +120,7 @@ def resolve_ingest_files(
         return paths, notes
 
     if dest.is_dir():
-        found: list[Path] = []
-        for ext in ("*.csv", "*.xlsx", "*.xlsm", "*.xls"):
-            found.extend(dest.glob(ext))
-        return sorted(found), None
+        return sorted(path for path in dest.iterdir() if path.suffix in _FILE_EXT), None
     return [], None
 
 
@@ -132,60 +128,16 @@ def rows_from_path(path: Path) -> list[dict]:
     suffix = path.suffix.lower()
     if suffix == ".csv":
         return parse_holdings_csv(path.read_text(encoding="utf-8"))
-    if suffix in {".xlsx", ".xlsm", ".xls"} or _looks_like_xlsx(path):
+    if suffix in {".xlsx", ".xlsm", ".xls"}:
         return _rows_from_excel(path)
     raise ValueError(f"unsupported ingest file: {path.name}")
 
 
-def _looks_like_xlsx(path: Path) -> bool:
-    try:
-        return path.read_bytes()[:2] == b"PK"
-    except OSError:
-        return False
-
-
 def _rows_from_excel(path: Path) -> list[dict]:
-    from openpyxl import load_workbook
-
-    wb = load_workbook(path, data_only=True, read_only=True)
-    try:
-        index = _sheet_index_names(wb)
-        merged: list[dict] = []
-        for ws in wb.worksheets:
-            rows = sheet_to_csv_rows(ws)
-            if not rows:
-                continue
-            mapped = index.get((ws.title or "").strip())
-            if mapped:
-                for rec in rows:
-                    rec["scheme_name"] = mapped
-            merged.extend(rows)
-        if merged:
-            return merged
-    finally:
-        wb.close()
+    rows, _metrics = rows_and_metrics_from_excel(path)
+    if rows:
+        return rows
     raise ValueError(f"{path.name}: holdings headers not found")
-
-
-def _sheet_index_names(wb) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for ws in wb.worksheets:
-        title = (ws.title or "").strip().lower()
-        if title not in {"index", "contents", "index sheet"}:
-            continue
-        for row in ws.iter_rows(values_only=True):
-            if not row or row[0] is None:
-                continue
-            code = str(row[0]).strip()
-            name = ""
-            for cell in row[1:]:
-                if cell and str(cell).strip():
-                    name = str(cell).split("(")[0].strip()
-                    break
-            if code and name:
-                out[code] = name
-        break
-    return out
 
 
 def _amfi_file_urls(html: str, *, month: str) -> list[str]:
@@ -193,11 +145,11 @@ def _amfi_file_urls(html: str, *, month: str) -> list[str]:
     if not hrefs:
         return []
 
-    file_urls: list[str] = []
-    for href in hrefs:
-        path = urlparse(href).path.lower()
-        if path.endswith(_FILE_EXT):
-            file_urls.append(urljoin(AMFI_PORTFOLIO_URL, href))
+    file_urls = [
+        urljoin(AMFI_PORTFOLIO_URL, href)
+        for href in hrefs
+        if urlparse(href).path.lower().endswith(_FILE_EXT)
+    ]
     if not file_urls:
         return []
 
@@ -211,10 +163,8 @@ def _month_tokens(month: str) -> list[str]:
     try:
         year, mon = month.split("-", 1)
         dt = datetime(int(year), int(mon), 1)
-        tokens.add(dt.strftime("%b-%Y").lower())
-        tokens.add(dt.strftime("%b%Y").lower())
-        tokens.add(dt.strftime("%B-%Y").lower())
-        tokens.add(dt.strftime("%B%Y").lower())
+        for fmt in ("%b-%Y", "%b%Y", "%B-%Y", "%B%Y"):
+            tokens.add(dt.strftime(fmt).lower())
     except (TypeError, ValueError):
         pass
     return [t for t in tokens if t]

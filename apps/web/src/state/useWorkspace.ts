@@ -4,8 +4,7 @@ import type { Workspace } from "./labTypes";
 
 const INSIGHTS_HASH = "#insights";
 
-function workspaceFromHash(): Workspace {
-  const hash = window.location.hash;
+export function workspaceFromHashValue(hash: string): Workspace {
   if (hash === "#baskets") return "baskets";
   if (hash === "#portfolio") return "portfolio";
   if (hash === INSIGHTS_HASH || hash.startsWith(`${INSIGHTS_HASH}=`)) {
@@ -14,8 +13,7 @@ function workspaceFromHash(): Workspace {
   return "compare";
 }
 
-function readInsightsBasketId(): string | null {
-  const hash = window.location.hash;
+export function insightsBasketIdFromHash(hash: string): string | null {
   if (!hash.startsWith(`${INSIGHTS_HASH}=`)) return null;
   try {
     return decodeURIComponent(hash.slice(`${INSIGHTS_HASH}=`.length)) || null;
@@ -45,9 +43,11 @@ const WORKSPACE_TITLES: Record<Workspace, string> = {
 };
 
 export function useWorkspace(baskets: Basket[]) {
-  const [workspace, setWorkspaceState] = useState<Workspace>(workspaceFromHash);
+  const [workspace, setWorkspaceState] = useState<Workspace>(() =>
+    workspaceFromHashValue(window.location.hash),
+  );
   const [insightsBasketId, setInsightsBasketId] = useState<string | null>(
-    readInsightsBasketId,
+    () => insightsBasketIdFromHash(window.location.hash),
   );
   const insightsOpen = workspace === "insights";
 
@@ -57,8 +57,8 @@ export function useWorkspace(baskets: Basket[]) {
 
   useEffect(() => {
     const sync = () => {
-      setWorkspaceState(workspaceFromHash());
-      setInsightsBasketId(readInsightsBasketId());
+      setWorkspaceState(workspaceFromHashValue(window.location.hash));
+      setInsightsBasketId(insightsBasketIdFromHash(window.location.hash));
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);

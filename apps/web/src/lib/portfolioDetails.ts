@@ -5,6 +5,7 @@ import type {
   OverlapName,
 } from "./api/insights";
 import { backtestPlan } from "./backtest/performance";
+import { formatIsoDay, parseIsoDay } from "./series";
 
 export type GrowthSplit = {
   invested: number;
@@ -57,12 +58,9 @@ const BENCH_BASKET: Basket = {
 const BENCH_START_SLACK_DAYS = 7;
 
 function shiftIso(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
+  const d = parseIsoDay(iso);
   d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return formatIsoDay(d);
 }
 
 export type BenchmarkRun = {
@@ -103,7 +101,15 @@ export function benchmarkForResult(
       customStart: startIso,
       customEnd: run.endIso,
     },
-    mode === "lumpsum" ? { kind: "lumpsum" } : { kind: "sip", stepUp: 0 },
+    mode === "lumpsum"
+      ? { kind: "lumpsum" }
+      : {
+          kind: "sip",
+          stepUp: cf?.stepUp ?? 0,
+          skipStartIso: cf?.skipStartIso,
+          skipEndIso: cf?.skipEndIso,
+          skipEndInclusive: cf?.skipEndInclusive,
+        },
   );
   if (bench.error === "no-nav" || bench.series.length < 2) return null;
   const benchStart = bench.cashflow?.startIso ?? startIso;
@@ -152,6 +158,16 @@ function metersFromMap(
     labeled.sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label));
   }
   return labeled;
+}
+
+/** Never substitute 0 for a JSON-null PE / expense. */
+export function formatFilingMetric(
+  value: number | null,
+  incomplete: boolean,
+): string {
+  if (value == null) return "not in filing";
+  const text = value.toFixed(2);
+  return incomplete ? `${text} incomplete` : text;
 }
 
 export function equityMeters(

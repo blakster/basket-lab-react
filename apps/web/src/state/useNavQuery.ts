@@ -1,14 +1,21 @@
 import { useCallback, useRef, useState } from "react";
 import { fetchNav } from "../lib/api/nav";
-import { backtestBasket } from "../lib/backtest/performance";
+import { backtestBasketInFrame } from "../lib/backtest/performance";
 import {
   isNavCacheFresh,
+  mergeNavPoints,
   readNavCacheEntry,
   writeNavCache,
   type NavCacheEntry,
 } from "../lib/navCache";
 import { resolveRange } from "../lib/resolveSettings";
-import { firstIso, lastIso, navsForBasket } from "../lib/series";
+import {
+  alignNavsInRange,
+  firstIso,
+  lastIso,
+  navSeriesCoversRange,
+  navSeriesOverlapsRange,
+} from "../lib/series";
 import { isWeightBalanced } from "../lib/weights";
 import type { Basket, LabSettings, NavPoint } from "../types";
 import { weightSum } from "./basketStore";
@@ -25,7 +32,6 @@ import {
   type NavRun,
 } from "./navRun";
 
-const RANGE_SLACK_DAYS = 4;
 const FETCH_LOOKBACK_DAYS = 7;
 
 function shiftIso(iso: string, days: number): string {
@@ -37,59 +43,17 @@ function shiftIso(iso: string, days: number): string {
   return `${y}-${m}-${day}`;
 }
 
-function coversEnd(points: NavPoint[], to: string): boolean {
-  if (points.some((p) => p.date >= to)) return true;
-  const last = lastIso(points);
-  if (last > to) return false;
-  const gap =
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) /
-    86_400_000;
-  return gap <= RANGE_SLACK_DAYS;
-}
-
-function cacheCoversRange(
-  points: NavPoint[],
-  since: string,
-  to: string,
-): boolean {
-  if (!points.length) return false;
-  const hasOnOrBeforeSince = points.some((p) => p.date <= since);
-  if (!hasOnOrBeforeSince) return false;
-  return coversEnd(points, to);
-}
-
-/** Stale-cache reuse: series overlaps the window and reaches `to` (with slack). */
-function cacheOverlapsRange(
-  points: NavPoint[],
-  since: string,
-  to: string,
-): boolean {
-  if (!points.length) return false;
-  if (firstIso(points) > to) return false;
-  if (lastIso(points) < since) return false;
-  return coversEnd(points, to);
-}
-
 function cacheUsable(
   entry: NavCacheEntry,
   since: string,
   to: string,
 ): boolean {
-  if (!cacheCoversRange(entry.points, since, to)) return false;
+  if (!navSeriesCoversRange(entry.points, since, to)) return false;
   const min = firstIso(entry.points);
   const max = lastIso(entry.points);
   const freshSince = since < min ? min : since;
   const freshTo = to > max ? max : to;
   return isNavCacheFresh(entry.points, freshSince, freshTo, entry.writtenAt);
-}
-
-function mergeNav(a: NavPoint[], b: NavPoint[]): NavPoint[] {
-  const byDate = new Map<string, number>();
-  for (const p of a) byDate.set(p.date, p.nav);
-  for (const p of b) byDate.set(p.date, p.nav);
-  return [...byDate.entries()]
-    .map(([date, nav]) => ({ date, nav }))
-    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
 }
 
 export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
@@ -178,12 +142,12 @@ export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
           const points = fetched[code] ?? [];
           const prev = entries.get(code);
           if (points.length) {
-            const merged = mergeNav(prev?.points ?? [], points);
+            const merged = mergeNavPoints(prev?.points ?? [], points);
             try {
               await writeNavCache(code, merged);
             } catch {}
             navs[code] = merged;
-          } else if (prev && cacheOverlapsRange(prev.points, start, end)) {
+          } else if (prev && navSeriesOverlapsRange(prev.points, start, end)) {
             navs[code] = prev.points;
             staleCacheCodes.add(code);
           } else {
@@ -194,8 +158,14 @@ export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
     }
 
     if (runId !== runIdRef.current) return;
+    const frame = alignNavsInRange(
+      codes.map((schemeCode) => ({ schemeCode, weight: 1 })),
+      navs,
+      start,
+      end,
+    );
     const nextResults = active.map((b) =>
-      backtestBasket(b, navsForBasket(b, navs), resolved),
+      backtestBasketInFrame(b, navs, frame, resolved),
     );
     finish(commitNavRun(runId, nextResults, navs, staleCacheCodes));
     } catch {

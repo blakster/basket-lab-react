@@ -32,34 +32,24 @@ function FrostTooltip({
   label,
   formatLabel,
   formatValue,
-  hideZero,
 }: {
   active?: boolean;
   payload?: Array<{ name?: string; value?: number | string; color?: string; dataKey?: string }>;
   label?: string | number;
-  formatLabel?: (label: string) => ReactNode;
-  formatValue?: (value: number) => string;
-  hideZero?: boolean;
+  formatLabel: (label: string) => ReactNode;
+  formatValue: (value: number) => string;
 }) {
   if (!active || !payload?.length) return null;
-  const rows = hideZero
-    ? payload.filter((item) => {
-        const n = typeof item.value === "number" ? item.value : Number(item.value);
-        return Number.isFinite(n) && n !== 0;
-      })
-    : payload;
-  if (!rows.length) return null;
+  const rows = payload;
   return (
     <div className="lab-tooltip surface-overlay">
       <p className="lab-tooltip-label">
-        {formatLabel ? formatLabel(String(label ?? "")) : String(label ?? "")}
+        {formatLabel(String(label ?? ""))}
       </p>
       {rows.map((item) => {
         const n = typeof item.value === "number" ? item.value : Number(item.value);
         const text = Number.isFinite(n)
-          ? formatValue
-            ? formatValue(n)
-            : String(item.value)
+          ? formatValue(n)
           : "—";
         return (
           <p key={String(item.dataKey ?? item.name)} className="lab-tooltip-row">
@@ -110,10 +100,6 @@ export function GrowthPathChart({
     const pad = (hi - lo) * 0.08 || Math.max(Math.abs(hi) * 0.08, 1);
     return [Math.max(0, lo - pad), hi + pad] as const;
   }, [data, series, startAmount]);
-
-  if (!data.length || !series.length) {
-    return <p className="chart-empty">No NAV series to plot.</p>;
-  }
 
   const lastIdx = data.length - 1;
 
@@ -196,11 +182,8 @@ export function DrawdownLineChart({
 }: {
   data: Array<Record<string, string | number | null>>;
   series: LineSeries[];
-  worstKey?: string;
+  worstKey: string;
 }) {
-  if (!data.length || !series.length) {
-    return <p className="chart-empty">No drawdown series to plot.</p>;
-  }
   return (
     <div className="lab-plot lab-plot--drawdown">
       <ResponsiveContainer width="100%" height="100%">
@@ -235,19 +218,17 @@ export function DrawdownLineChart({
               />
             }
           />
-          {worstKey ? (
-            <Area
-              type="monotone"
-              dataKey={worstKey}
-              fill="var(--loss)"
-              fillOpacity={0.14}
-              stroke="none"
-              isAnimationActive={false}
-              connectNulls
-              legendType="none"
-              tooltipType="none"
-            />
-          ) : null}
+          <Area
+            type="monotone"
+            dataKey={worstKey}
+            fill="var(--loss)"
+            fillOpacity={0.14}
+            stroke="none"
+            isAnimationActive={false}
+            connectNulls
+            legendType="none"
+            tooltipType="none"
+          />
           {series.map((s) => (
             <Line
               key={s.key}
@@ -275,9 +256,6 @@ export function MixStripChart({
   series: MixSeries[];
   categories: string[];
 }) {
-  if (!series.length || !categories.length) {
-    return <p className="chart-empty">No mix to plot.</p>;
-  }
   return (
     <div className="mix-strips">
       {series.map((s) => {
@@ -288,9 +266,6 @@ export function MixStripChart({
         if (!rows.length) return null;
         return (
           <div key={s.key} className="mix-strip">
-            {series.length > 1 ? (
-              <p className="mix-strip-name">{s.label}</p>
-            ) : null}
             <ul className="mix-meters" aria-label={`${s.label} mix`}>
               {rows.map((row) => (
                 <li key={row.cat}>

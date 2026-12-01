@@ -12,5 +12,20 @@ A past mistake is unwriteable when the owner and check below exist. Use the owne
 | Backtest calendar | `navDatesInRange` in `apps/web/src/lib/series.ts` | `npm run lint:nav-dates` in `apps/web` |
 | Weight overflow vs 100% | `WEIGHT_CENT` / `hasWeightOverflow`, `isWeightBalanced` | `npm run lint:weight-constants` in `apps/web` |
 | SQLite thread and FKs | `connect_db` in `apps/api/app/db.py` | `node scripts/lint-sqlite-connect.mjs` |
+| NAV run ordering | run id in `apps/web/src/state/navRun.ts` | TLC `verify/navrun/run.sh` |
+| NAV arrays ascending | `fetchNav` sort and `readNavCacheEntry` in `apps/web/src/lib/navCache.ts` | `navCache.invariant.test.ts` |
+| NAV cache merge | `mergeNavPoints` in `apps/web/src/lib/navCache.ts` | `freshness.invariant.test.ts` |
+| NAV calendar dates | `validIsoDate` in `apps/web/src/lib/api/nav.ts` | `api.invariant.test.ts` |
+| Stored baskets | `parsePersistedLab` in `apps/web/src/state/basketStore.ts` | `persistence.invariant.test.ts` |
+| Chart series keys | `seriesKey` in `apps/web/src/lib/series.ts` | `series.invariant.test.ts` |
+| Benchmark cashflow | `benchmarkForResult` in `apps/web/src/lib/portfolioDetails.ts` | `portfolioDetails.invariant.test.ts` |
+| Compute outputs | golden in `apps/web/src/test/perfGolden.test.tsx` | `npm test` in `apps/web`; `npm run bench` for speed |
+| Manual entry vs import | `IMPORT_LOCK` in `apps/api/app/main.py` | TLC `verify/manual_lock/run.sh` |
+| Snapshot replacement | date-bounded delete in `apps/api/app/ingest/cas.py` | TLC `verify/snapshot_replace/run.sh` |
+| Non-finite filing numbers | numeric coercion in `apps/api/app/ingest/parse.py`, `excel.py`, `foliyo.py` | `tests/test_invariant_ingest.py` |
+| Filing write atomicity | `commit=False` writers in `parse.py`, `_persist_upload`, rollback in `run.py` | `tests/test_invariant_ingest.py`, `tests/test_invariant_upload.py` |
+| Filing fetched once a month | `_status_for` in `apps/api/app/ingest/ensure.py` | `tests/test_invariant_filing_status.py` |
+| JSON request boundary | `_json_body` in `apps/api/app/main.py` | `tests/test_invariant_transport.py` |
+| Fixed bugs stay fixed | `*.prop.test.ts(x)` in `apps/web/src`, `tests/test_prop_*.py` in `apps/api` | `npm test`; `pytest` |
 
 CI is `.github/workflows/test.yml`. Comments encode a constraint types miss.

@@ -29,7 +29,6 @@ const tabsListVariants = cva(
     variants: {
       variant: {
         default: "bg-[var(--ink-3)]",
-        line: "gap-1 bg-transparent rounded-none",
       },
     },
     defaultVariants: {
@@ -73,17 +72,4 @@ function TabsTrigger({
   )
 }
 
-function TabsContent({
-  className,
-  ...props
-}: React.ComponentProps<typeof TabsPrimitive.Content>) {
-  return (
-    <TabsPrimitive.Content
-      data-slot="tabs-content"
-      className={cn("flex-1 outline-none", className)}
-      {...props}
-    />
-  )
-}
-
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export { Tabs, TabsList, TabsTrigger }

@@ -1,17 +1,23 @@
 import { fetchNav } from "../api/nav";
 import {
   isNavCacheFresh,
+  mergeNavPoints,
   next2100IstAfterDate,
   readNavCacheEntry,
   writeNavCache,
   type NavCacheEntry,
 } from "../navCache";
-import { firstIso, lastIso } from "../series";
+import {
+  firstIso,
+  lastIso,
+  navPointAtOrBefore,
+  navSeriesCoversRange,
+  navSeriesOverlapsRange,
+} from "../series";
 import { nextBasketColor } from "../theme";
 import type { Basket, NavPoint } from "../../types";
 
 const PORTFOLIO_NAV_LOOKBACK_DAYS = 7;
-const RANGE_SLACK_DAYS = 4;
 
 export function localTodayIso(now: Date = new Date()): string {
   const y = now.getFullYear();
@@ -30,37 +36,13 @@ export function shiftIsoDays(iso: string, days: number): string {
   return `${y}-${m}-${day}`;
 }
 
-function coversEnd(points: NavPoint[], to: string): boolean {
-  if (points.some((p) => p.date >= to)) return true;
-  const last = lastIso(points);
-  if (last > to) return false;
-  const gap =
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) /
-    86_400_000;
-  return gap <= RANGE_SLACK_DAYS;
-}
-
-/** Stale-cache reuse: overlaps [since, to] and reaches `to` within slack. */
-function cacheOverlapsRange(
-  points: NavPoint[],
-  since: string,
-  to: string,
-): boolean {
-  if (!points.length) return false;
-  if (firstIso(points) > to) return false;
-  if (lastIso(points) < since) return false;
-  return coversEnd(points, to);
-}
-
 function cacheUsable(
   entry: NavCacheEntry,
   since: string,
   to: string,
   now: number = Date.now(),
 ): boolean {
-  if (!entry.points.length) return false;
-  if (!entry.points.some((p) => p.date <= since)) return false;
-  if (!coversEnd(entry.points, to)) return false;
+  if (!navSeriesCoversRange(entry.points, since, to)) return false;
   const min = firstIso(entry.points);
   const max = lastIso(entry.points);
   // When the live endpoint `to` is missing from cache, only reuse yesterday's
@@ -76,15 +58,6 @@ function cacheUsable(
     entry.writtenAt,
     now,
   );
-}
-
-function mergeNav(a: NavPoint[], b: NavPoint[]): NavPoint[] {
-  const byDate = new Map<string, number>();
-  for (const p of a) byDate.set(p.date, p.nav);
-  for (const p of b) byDate.set(p.date, p.nav);
-  return [...byDate.entries()]
-    .map(([date, nav]) => ({ date, nav }))
-    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
 }
 
 /**
@@ -139,14 +112,14 @@ export async function loadCachedPortfolioNav(
         const prev = entries.get(code);
         const codeSince = sinceByCode?.[code] ?? since;
         if (points.length) {
-          const merged = mergeNav(prev?.points ?? [], points);
+          const merged = mergeNavPoints(prev?.points ?? [], points);
           try {
             await writeNavCache(code, merged);
           } catch {
             // Ignore IndexedDB quota/private-mode errors.
           }
           navs[code] = merged;
-        } else if (prev && cacheOverlapsRange(prev.points, codeSince, to)) {
+        } else if (prev && navSeriesOverlapsRange(prev.points, codeSince, to)) {
           navs[code] = prev.points;
         } else {
           navs[code] = [];
@@ -204,20 +177,7 @@ export function navPointOnOrBefore(
   points: NavPoint[] | undefined,
   isoDate: string,
 ): NavPoint | null {
-  if (!points?.length) return null;
-  let lo = 0;
-  let hi = points.length - 1;
-  let ans = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (points[mid]!.date <= isoDate) {
-      ans = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  return ans >= 0 ? points[ans]! : null;
+  return points?.length ? navPointAtOrBefore(points, isoDate) : null;
 }
 
 export const PORTFOLIO_BASKET_ID = "portfolio-mirror";
@@ -245,10 +205,15 @@ export function buildPortfolioBasket(
   const total = items.reduce((sum, item) => sum + item.value, 0);
   if (!items.length || !(total > 0)) return null;
 
-  const rawWeights = items.map((item) => Math.floor((item.value / total) * 10000));
+  const exactWeights = items.map((item) => (item.value / total) * 10000);
+  const rawWeights = exactWeights.map((weight) => Math.floor(weight));
   let remainder = 10000 - rawWeights.reduce((sum, w) => sum + w, 0);
-  for (let i = 0; i < rawWeights.length && remainder > 0; i++) {
-    rawWeights[i] += 1;
+  const remainderOrder = exactWeights
+    .map((weight, index) => ({ index, fraction: weight - Math.floor(weight) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (const { index } of remainderOrder) {
+    if (remainder <= 0) break;
+    rawWeights[index] += 1;
     remainder -= 1;
   }
 
@@ -258,12 +223,18 @@ export function buildPortfolioBasket(
     name: existing?.name ?? "My Portfolio",
     color: existing?.color ?? nextBasketColor(existingBaskets),
     active: true,
-    funds: items.map((item, idx) => ({
-      schemeCode: item.schemeCode,
-      schemeName: item.schemeName,
-      isin: item.isin,
-      weight: rawWeights[idx]! / 100,
-      locked: false,
-    })),
+    funds: items.flatMap((item, idx) =>
+      rawWeights[idx]! > 0
+        ? [
+            {
+              schemeCode: item.schemeCode,
+              schemeName: item.schemeName,
+              isin: item.isin,
+              weight: rawWeights[idx]! / 100,
+              locked: false,
+            },
+          ]
+        : [],
+    ),
   };
 }

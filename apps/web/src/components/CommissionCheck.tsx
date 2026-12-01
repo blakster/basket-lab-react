@@ -6,16 +6,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatMetricPct as formatPct } from "../lib/backtest/metrics";
 import { formatInrGroup } from "../lib/format";
 import type {
   CommissionLine,
   CommissionSummary,
 } from "../lib/portfolio/commission";
-
-function formatPct(n: number): string {
-  const text = n.toFixed(2);
-  return `${text === "-0.00" ? "0.00" : text}%`;
-}
 
 function formatMoney(value: number | null): string {
   return value === null ? "—" : `₹${formatInrGroup(Math.round(value))}`;

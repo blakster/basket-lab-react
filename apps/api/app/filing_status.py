@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from typing import Literal
 
 FilingState = Literal[
@@ -26,11 +26,11 @@ class FilingStatus:
     reason: str | None
 
 
-def record_filing_status(conn, status: FilingStatus) -> None:
+def record_filing_status(conn, status: FilingStatus, *, commit: bool = True) -> None:
     conn.execute(
         """
         INSERT INTO filing_status (
-            scheme_code, requested_month, state, attempted_at, finished_at, as_of,
+            scheme_code, state, requested_month, attempted_at, finished_at, as_of,
             amc, source_url, reason
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(scheme_code, requested_month) DO UPDATE SET
@@ -42,19 +42,24 @@ def record_filing_status(conn, status: FilingStatus) -> None:
             source_url = excluded.source_url,
             reason = excluded.reason
         """,
-        (
-            status.scheme_code,
-            status.requested_month,
-            status.state,
-            status.attempted_at,
-            status.finished_at,
-            status.as_of,
-            status.amc,
-            status.source_url,
-            status.reason,
-        ),
+        astuple(status),
     )
-    conn.commit()
+    if commit:
+        conn.commit()
+
+
+def serialize_filing_status(status: FilingStatus) -> dict[str, object]:
+    return {
+        "schemeCode": status.scheme_code,
+        "state": status.state,
+        "requestedMonth": status.requested_month,
+        "attemptedAt": status.attempted_at,
+        "finishedAt": status.finished_at,
+        "asOf": status.as_of,
+        "amc": status.amc,
+        "sourceUrl": status.source_url,
+        "reason": status.reason,
+    }
 
 
 def filing_statuses(conn, scheme_codes: list[str], month: str) -> dict[str, FilingStatus]:

@@ -102,8 +102,6 @@ export function InvestmentSettings() {
       <AmountInput />
       <ToggleGroup
         type="single"
-        variant="default"
-        spacing={0}
         value={settings.period}
         onValueChange={(value) => {
           if (!value) return;

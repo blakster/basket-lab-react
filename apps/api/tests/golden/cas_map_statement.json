@@ -1,0 +1,116 @@
+{
+  "accounts": [
+    [
+      "cams:100001",
+      "cams",
+      "Example Mutual Fund \u00b7 100001"
+    ],
+    [
+      "kfintech:200002",
+      "kfintech",
+      "Sample Mutual Fund \u00b7 200002"
+    ]
+  ],
+  "instruments": [
+    [
+      "amfi:123456",
+      "mf",
+      "Example Equity Direct Growth",
+      "INF000000001",
+      null
+    ],
+    [
+      "isin:INF000000002",
+      "mf",
+      "Sample Balanced Direct Growth",
+      "INF000000002",
+      null
+    ]
+  ],
+  "skipped": 2,
+  "snapshots": [
+    [
+      "2024-03-31",
+      "cams:100001",
+      "amfi:123456",
+      18.0,
+      1980.0
+    ],
+    [
+      "2024-03-31",
+      "kfintech:200002",
+      "isin:INF000000002",
+      5.0,
+      550.0
+    ]
+  ],
+  "statement_period": {
+    "from": "01-Jan-2024",
+    "to": "31-Mar-2024"
+  },
+  "transactions": [
+    [
+      "60fcbdf62b23a4af2143c4da7001cba072e232dbaa146e98a63f65db3e49c4a6",
+      "cams:100001",
+      "amfi:123456",
+      "2024-01-01",
+      "sip",
+      10.0,
+      1000.0
+    ],
+    [
+      "709e4e77bafaa5df8c27e5dd46f1a0be6a8a8a2fcda90142cea4c6f63535f867",
+      "cams:100001",
+      "amfi:123456",
+      "2024-01-01",
+      "sip",
+      10.0,
+      1000.0
+    ],
+    [
+      "3aade6af029ba79caabc7421bb22c2865c121b77512b6f1cb45359956c87bfd2",
+      "cams:100001",
+      "amfi:123456",
+      "2024-02-01",
+      "sell",
+      2.0,
+      210.0
+    ],
+    [
+      "87c8827b546f3f1e148fd3866579cfe3a7106ff69effb1fea291e29621df9b00",
+      "cams:100001",
+      "amfi:123456",
+      "2024-02-02",
+      "dividend",
+      0.0,
+      20.0
+    ],
+    [
+      "fa1ccf17ea42d8a96831cd3678fe7633c270bbd34766fddd279671f5a0410441",
+      "kfintech:200002",
+      "isin:INF000000002",
+      "2024-01-02",
+      "buy",
+      5.0,
+      500.0
+    ],
+    [
+      "8f54368f29a29ad7e2a2808aa09e07d03d61663ce61abc586fcef3f379db5b5a",
+      "kfintech:200002",
+      "isin:INF000000002",
+      "2024-02-02",
+      "switch-in",
+      1.0,
+      100.0
+    ],
+    [
+      "b0fc167f99bfd69fe4f50793f947408e570e1f7bcbbc87abe4f33743bc18a9a8",
+      "kfintech:200002",
+      "isin:INF000000002",
+      "2024-02-03",
+      "switch-out",
+      1.0,
+      100.0
+    ]
+  ]
+}

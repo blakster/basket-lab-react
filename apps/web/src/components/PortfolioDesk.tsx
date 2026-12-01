@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatMetricPct as formatPct } from "../lib/backtest/metrics";
 import { formatInr } from "../lib/format";
 import type {
   Concentration,
@@ -15,11 +16,6 @@ import type {
   OverlapRow,
   RedFlag,
 } from "../lib/portfolioDetails";
-
-function formatPct(n: number): string {
-  const text = n.toFixed(2);
-  return `${text === "-0.00" ? "0.00" : text}%`;
-}
 
 function MixMeters({
   title,
@@ -200,18 +196,7 @@ export function PortfolioDesk({
   );
 }
 
-export function OverlapBlock({
-  rows,
-  twoBaskets,
-}: {
-  rows: OverlapRow[];
-  twoBaskets: boolean;
-}) {
-  if (!twoBaskets) {
-    return (
-      <p className="insight-empty">Need two baskets with filings to score overlap.</p>
-    );
-  }
+export function OverlapBlock({ rows }: { rows: OverlapRow[] }) {
   if (!rows.length) {
     return (
       <p className="insight-empty">Need filings on two baskets to score overlap.</p>

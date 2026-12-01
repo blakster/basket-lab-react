@@ -1,5 +1,5 @@
 import type { NavPoint, TimePoint } from "../types";
-import { addMonthsClamped } from "./series";
+import { addMonthsClamped, formatIsoDay, parseIsoDay } from "./series";
 
 export type CashflowSpec = {
   mode: "lumpsum" | "sip";
@@ -19,16 +19,34 @@ export type RollingWindow = { min: number; median: number; max: number };
 
 export type AlphaBeta = { alpha: number; beta: number };
 
-function parseDay(iso: string): Date {
-  return new Date(`${iso}T00:00:00`);
-}
-
-function yearsBetween(a: string, b: string): number {
-  return (parseDay(b).getTime() - parseDay(a).getTime()) / (365.25 * 86_400_000);
-}
-
 function isFinitePositive(n: number): boolean {
   return Number.isFinite(n) && n > 0;
+}
+
+function parseIsoDayMs(iso: string): number {
+  if (iso.length === 10 && iso[4] === "-" && iso[7] === "-") {
+    const y0 = iso.charCodeAt(0) - 48;
+    const y1 = iso.charCodeAt(1) - 48;
+    const y2 = iso.charCodeAt(2) - 48;
+    const y3 = iso.charCodeAt(3) - 48;
+    const m0 = iso.charCodeAt(5) - 48;
+    const m1 = iso.charCodeAt(6) - 48;
+    const d0 = iso.charCodeAt(8) - 48;
+    const d1 = iso.charCodeAt(9) - 48;
+    if (
+      y0 < 0 || y0 > 9 || y1 < 0 || y1 > 9 ||
+      y2 < 0 || y2 > 9 || y3 < 0 || y3 > 9 ||
+      m0 < 0 || m0 > 9 || m1 < 0 || m1 > 9 ||
+      d0 < 0 || d0 > 9 || d1 < 0 || d1 > 9
+    ) {
+      return parseIsoDay(iso).getTime();
+    }
+    const year = y0 * 1000 + y1 * 100 + y2 * 10 + y3;
+    const monthIndex = m0 * 10 + m1 - 1;
+    const day = d0 * 10 + d1;
+    return new Date(year, monthIndex, day).getTime();
+  }
+  return parseIsoDay(iso).getTime();
 }
 
 /** Daily time-weighted returns. SIP cash is stripped: `(y_t - sip_t) / y_{t-1} - 1`. */
@@ -41,32 +59,30 @@ export function dailyTwrs(
   const sip = cashflow?.mode === "sip";
   const amount = cashflow?.amount ?? 0;
   const stepUp = cashflow?.stepUp ?? 0;
-  const skipStart =
-    cashflow?.skipStartIso != null ? parseDay(cashflow.skipStartIso) : null;
-  const skipEnd =
-    cashflow?.skipEndIso != null ? parseDay(cashflow.skipEndIso) : null;
-  let nextSip = sip && cashflow ? parseDay(cashflow.startIso) : null;
+  const skipStart = cashflow?.skipStartIso ?? null;
+  const skipEnd = cashflow?.skipEndIso ?? null;
+  const sipStart = sip && cashflow ? parseIsoDay(cashflow.startIso) : null;
+  let nextSipIso = sip && cashflow ? cashflow.startIso : null;
   let sipCount = 0;
   const out: DatedReturn[] = [];
 
   for (let i = 0; i < series.length; i++) {
     const curr = series[i]!;
     let add = 0;
-    if (nextSip && cashflow) {
-      const day = parseDay(curr.x);
-      if (day >= nextSip) {
+    if (nextSipIso && cashflow && sipStart) {
+      if (curr.x >= nextSipIso) {
         // Mirrors runBacktest: skipped months advance the schedule but add
         // nothing; step-up applies on the installment's calendar year.
         const inSkip =
           skipStart != null &&
           skipEnd != null &&
-          day >= skipStart &&
-          (cashflow.skipEndInclusive ? day <= skipEnd : day < skipEnd);
+          curr.x >= skipStart &&
+          (cashflow.skipEndInclusive ? curr.x <= skipEnd : curr.x < skipEnd);
         if (!inSkip) {
           add = amount * Math.pow(1 + stepUp, Math.floor(sipCount / 12));
         }
         sipCount += 1;
-        nextSip = addMonthsClamped(parseDay(cashflow.startIso), sipCount);
+        nextSipIso = formatIsoDay(addMonthsClamped(sipStart, sipCount));
       }
     }
     if (i === 0) continue;
@@ -113,13 +129,33 @@ export function volatilityFromTwrs(twrs: number[]): number | null {
   return Number.isFinite(vol) ? vol : null;
 }
 
+function meanExcess(values: number[], rfDaily: number): number {
+  let sum = 0;
+  for (const value of values) sum += value - rfDaily;
+  return sum / values.length;
+}
+
+function stdevExcess(
+  values: number[],
+  rfDaily: number,
+  mean: number,
+): number | null {
+  let sq = 0;
+  for (const value of values) {
+    const d = value - rfDaily - mean;
+    sq += d * d;
+  }
+  const stdev = Math.sqrt(sq / (values.length - 1));
+  if (stdev === 0 || !Number.isFinite(stdev)) return null;
+  return stdev;
+}
+
 /** `rfAnnual` is a decimal: 0.065 = 6.5%. */
 export function sharpeFromTwrs(twrs: number[], rfAnnual = 0): number | null {
   if (twrs.length < 2) return null;
   const rfDaily = rfAnnual / 252;
-  const excess = twrs.map((r) => r - rfDaily);
-  const mean = excess.reduce((a, v) => a + v, 0) / excess.length;
-  const stdev = sampleStdev(excess);
+  const mean = meanExcess(twrs, rfDaily);
+  const stdev = stdevExcess(twrs, rfDaily, mean);
   if (stdev == null) return null;
   const sharpe = (Math.sqrt(252) * mean) / stdev;
   return Number.isFinite(sharpe) ? sharpe : null;
@@ -129,8 +165,7 @@ export function sharpeFromTwrs(twrs: number[], rfAnnual = 0): number | null {
 export function sortinoFromTwrs(twrs: number[], rfAnnual = 0): number | null {
   if (twrs.length < 2) return null;
   const rfDaily = rfAnnual / 252;
-  const excess = twrs.map((r) => r - rfDaily);
-  const mean = excess.reduce((a, v) => a + v, 0) / excess.length;
+  const mean = meanExcess(twrs, rfDaily);
   let downSq = 0;
   let downs = 0;
   for (const r of twrs) {
@@ -163,6 +198,15 @@ function median(sorted: number[]): number {
   return (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
+function returnsAlignWithSeries(series: TimePoint[], twrs: DatedReturn[]): boolean {
+  if (twrs.length !== series.length - 1) return false;
+  for (let i = 0; i < twrs.length; i++) {
+    if (i > 0 && twrs[i]!.date <= twrs[i - 1]!.date) return false;
+    if (twrs[i]!.date !== series[i + 1]!.x) return false;
+  }
+  return true;
+}
+
 /** `windowDays` counts daily returns in each window, not calendar days. */
 export function rollingCagr(
   series: TimePoint[],
@@ -173,26 +217,28 @@ export function rollingCagr(
     return null;
   }
 
-  const byDate = new Map(twrs.map((t) => [t.date, t.r]));
-  const wealth: { date: string; w: number }[] = [];
+  const aligned = returnsAlignWithSeries(series, twrs);
+  const byDate = aligned ? null : new Map(twrs.map((t) => [t.date, t.r]));
+  const wealthW: number[] = [1];
+  const wealthMs: number[] = [parseIsoDayMs(series[0]!.x)];
   let w = 1;
-  wealth.push({ date: series[0]!.x, w });
   for (let i = 1; i < series.length; i++) {
-    const r = byDate.get(series[i]!.x);
+    const r = aligned ? twrs[i - 1]!.r : byDate!.get(series[i]!.x);
     if (r == null || !Number.isFinite(r)) continue;
     w *= 1 + r;
     if (!Number.isFinite(w) || w <= 0) return null;
-    wealth.push({ date: series[i]!.x, w });
+    wealthW.push(w);
+    wealthMs.push(parseIsoDayMs(series[i]!.x));
   }
-  if (wealth.length < windowDays + 1) return null;
+  if (wealthW.length < windowDays + 1) return null;
 
   const cagrs: number[] = [];
-  for (let i = 0; i + windowDays < wealth.length; i++) {
-    const start = wealth[i]!;
-    const end = wealth[i + windowDays]!;
-    const years = yearsBetween(start.date, end.date);
-    if (years <= 0 || !isFinitePositive(start.w)) continue;
-    const cagr = (Math.pow(end.w / start.w, 1 / years) - 1) * 100;
+  for (let i = 0; i + windowDays < wealthW.length; i++) {
+    const startW = wealthW[i]!;
+    const endW = wealthW[i + windowDays]!;
+    const years = (wealthMs[i + windowDays]! - wealthMs[i]!) / (365.25 * 86_400_000);
+    if (years <= 0 || !isFinitePositive(startW)) continue;
+    const cagr = (Math.pow(endW / startW, 1 / years) - 1) * 100;
     if (Number.isFinite(cagr)) cagrs.push(cagr);
   }
   if (!cagrs.length) return null;
@@ -208,6 +254,23 @@ function align(
   a: DatedReturn[],
   b: DatedReturn[],
 ): { xa: number[]; xb: number[] } | null {
+  if (a.length === b.length) {
+    const xa: number[] = [];
+    const xb: number[] = [];
+    let positional = true;
+    for (let i = 0; i < a.length; i++) {
+      if (
+        a[i]!.date !== b[i]!.date ||
+        (i > 0 && (a[i]!.date <= a[i - 1]!.date || b[i]!.date <= b[i - 1]!.date))
+      ) {
+        positional = false;
+        break;
+      }
+      xa.push(a[i]!.r);
+      xb.push(b[i]!.r);
+    }
+    if (positional) return xa.length >= 2 ? { xa, xb } : null;
+  }
   const bMap = new Map(b.map((p) => [p.date, p.r]));
   const xa: number[] = [];
   const xb: number[] = [];
@@ -221,15 +284,39 @@ function align(
   return { xa, xb };
 }
 
-function covariance(xs: number[], ys: number[]): number | null {
-  if (xs.length < 2 || xs.length !== ys.length) return null;
-  const mx = xs.reduce((s, v) => s + v, 0) / xs.length;
-  const my = ys.reduce((s, v) => s + v, 0) / ys.length;
-  let sum = 0;
-  for (let i = 0; i < xs.length; i++) {
-    sum += (xs[i]! - mx) * (ys[i]! - my);
+function pairedStats(
+  xa: number[],
+  xb: number[],
+): { meanA: number; meanB: number; sa: number | null; sb: number | null; cov: number } {
+  let sumA = 0;
+  let sumB = 0;
+  for (let i = 0; i < xa.length; i++) {
+    sumA += xa[i]!;
+    sumB += xb[i]!;
   }
-  return sum / (xs.length - 1);
+  const meanA = sumA / xa.length;
+  const meanB = sumB / xb.length;
+  let sqA = 0;
+  let sqB = 0;
+  let covSum = 0;
+  for (let i = 0; i < xa.length; i++) {
+    const da = xa[i]! - meanA;
+    const db = xb[i]! - meanB;
+    sqA += da * da;
+    sqB += db * db;
+    covSum += da * db;
+  }
+  const stdev = (sq: number) => {
+    const value = Math.sqrt(sq / (xa.length - 1));
+    return value === 0 || !Number.isFinite(value) ? null : value;
+  };
+  return {
+    meanA,
+    meanB,
+    sa: stdev(sqA),
+    sb: stdev(sqB),
+    cov: covSum / (xa.length - 1),
+  };
 }
 
 /** Jensen alpha (annualized %, rf = 0) and beta vs a benchmark TWR series. */
@@ -240,16 +327,12 @@ export function alphaBeta(
   const aligned = align(basket, bench);
   if (!aligned) return null;
   const { xa, xb } = aligned;
-  const varB = sampleStdev(xb);
-  if (varB == null) return null;
-  const cov = covariance(xa, xb);
-  if (cov == null) return null;
-  const varBench = varB * varB;
+  const stats = pairedStats(xa, xb);
+  if (stats.sb == null) return null;
+  const varBench = stats.sb * stats.sb;
   if (varBench === 0) return null;
-  const beta = cov / varBench;
-  const meanA = xa.reduce((s, v) => s + v, 0) / xa.length;
-  const meanB = xb.reduce((s, v) => s + v, 0) / xb.length;
-  const alpha = (meanA - beta * meanB) * 252 * 100;
+  const beta = stats.cov / varBench;
+  const alpha = (stats.meanA - beta * stats.meanB) * 252 * 100;
   if (!Number.isFinite(alpha) || !Number.isFinite(beta)) return null;
   return { alpha, beta };
 }
@@ -261,11 +344,10 @@ export function correlation(
   const aligned = align(a, b);
   if (!aligned) return null;
   const { xa, xb } = aligned;
-  const sa = sampleStdev(xa);
-  const sb = sampleStdev(xb);
-  if (sa == null || sb == null) return null;
-  const cov = covariance(xa, xb);
-  if (cov == null) return null;
-  const corr = cov / (sa * sb);
-  return Number.isFinite(corr) ? corr : null;
+  const stats = pairedStats(xa, xb);
+  if (stats.sa == null || stats.sb == null) return null;
+  const corr = stats.cov / (stats.sa * stats.sb);
+  if (!Number.isFinite(corr)) return null;
+  // Cancellation can put a mathematically exact ±1 a few ulp outside the bound.
+  return Math.max(-1, Math.min(1, corr));
 }

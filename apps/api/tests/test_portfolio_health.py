@@ -2,6 +2,7 @@ import pytest
 
 from app.ingest.scheme_master import SchemeMaster
 from app.main import app
+from app.portfolio_health import SecurityRegistry
 
 
 @pytest.fixture
@@ -392,3 +393,20 @@ def test_health_category_flag_avoids_repeated_fund_word(db, client, master):
     assert "2 Flexi Cap Fund schemes hold 70.0% of the portfolio" in {
         flag["text"] for flag in body["flags"]
     }
+
+
+def test_security_registry_ignores_names_that_normalize_to_no_alias():
+    registry = SecurityRegistry()
+
+    registry.add(None, "Ltd")
+
+    assert registry.key_for(None, "Ltd") is None
+
+
+def test_security_registry_repeated_add_keeps_isin_name_union():
+    registry = SecurityRegistry()
+
+    registry.add("INF000000001", "Example Company Ltd")
+    registry.add("INF000000001", "Example Company Ltd")
+
+    assert registry.key_for("INF000000001", None) == registry.key_for(None, "Example Company")

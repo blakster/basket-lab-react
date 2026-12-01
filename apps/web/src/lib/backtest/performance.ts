@@ -6,29 +6,24 @@ import type {
   TimePoint,
 } from "../../types";
 import { calculateXirr } from "./xirr";
-import { addMonthsClamped, firstIso, navDatesInRange } from "../series";
-
-export { resolveRange } from "../resolveSettings";
+import {
+  addMonthsClamped,
+  alignNavsInRange,
+  firstIso,
+  formatIsoDay,
+  navPointAtOrBefore,
+  parseIsoDay,
+  type NavFrame,
+} from "../series";
 
 export function cagr(initial: number, final: number, years: number): number {
   if (initial <= 0 || years <= 0) return 0;
   return (Math.pow(final / initial, 1 / years) - 1) * 100;
 }
 
-function parseDay(iso: string): Date {
-  return new Date(`${iso}T00:00:00`);
-}
-
 /** NAV series are sorted ascending by ISO date (normalized at fetch time). */
-function navOnOrBefore(history: NavPoint[], iso: string): number | null {
-  let lo = 0;
-  let hi = history.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (history[mid]!.date <= iso) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo > 0 ? history[lo - 1]!.nav : null;
+function weightedFunds(basket: Basket): Basket["funds"] {
+  return basket.funds.filter((fund) => fund.weight > 0);
 }
 
 const emptyStats = { initial: 0, final: 0, abs: 0, cagr: 0, mdd: 0 };
@@ -50,6 +45,23 @@ export function backtestBasket(
   return backtestPlan(
     basket,
     navs,
+    settings,
+    settings.mode === "lumpsum"
+      ? { kind: "lumpsum" }
+      : { kind: "sip", stepUp: 0 },
+  );
+}
+
+export function backtestBasketInFrame(
+  basket: Basket,
+  navs: Record<string, NavPoint[]>,
+  frame: NavFrame,
+  settings: LabSettings,
+): BacktestResult {
+  return backtestPlanInFrame(
+    basket,
+    navs,
+    frame,
     settings,
     settings.mode === "lumpsum"
       ? { kind: "lumpsum" }
@@ -84,8 +96,8 @@ export function skipYearWindow(
   endIso: string,
   year = 2,
 ): SkipWindow | null {
-  const start = parseDay(startIso);
-  const end = parseDay(endIso);
+  const start = parseIsoDay(startIso);
+  const end = parseIsoDay(endIso);
   const skipStart = new Date(start);
   skipStart.setFullYear(skipStart.getFullYear() + year - 1);
   const skipEnd = new Date(skipStart);
@@ -93,23 +105,47 @@ export function skipYearWindow(
   if (skipStart >= end) return null;
   if (skipEnd <= end) {
     return {
-      skipStartIso: isoDay(skipStart),
-      skipEndIso: isoDay(skipEnd),
+      skipStartIso: formatIsoDay(skipStart),
+      skipEndIso: formatIsoDay(skipEnd),
       skipEndInclusive: false,
     };
   }
   return {
-    skipStartIso: isoDay(skipStart),
+    skipStartIso: formatIsoDay(skipStart),
     skipEndIso: endIso,
     skipEndInclusive: true,
   };
 }
 
-function isoDay(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+type ResolvedWindow = {
+  startIso: string;
+  requestedStartIso: string;
+  endIso: string;
+  startDate: Date;
+};
+
+function resolveBacktestWindow(
+  basket: Basket,
+  navs: Record<string, NavPoint[]>,
+  settings: LabSettings,
+): ResolvedWindow | null {
+  const requestedStartIso = settings.customStart!;
+  const endIso = settings.customEnd!;
+  let startIso = requestedStartIso;
+  for (const f of basket.funds) {
+    if (f.weight <= 0) continue;
+    const series = navs[f.schemeCode];
+    if (!series?.length) return null;
+    const first = firstIso(series);
+    if (first > startIso) startIso = first;
+  }
+  if (startIso > endIso) return null;
+  return {
+    startIso,
+    requestedStartIso,
+    endIso,
+    startDate: parseIsoDay(startIso),
+  };
 }
 
 export function backtestPlan(
@@ -118,35 +154,27 @@ export function backtestPlan(
   settings: LabSettings,
   plan: CashflowPlan,
 ): BacktestResult {
-  const requestedStartIso = settings.customStart!;
-  const endIso = settings.customEnd!;
-
-  let startIso = requestedStartIso;
-  for (const f of basket.funds) {
-    if (f.weight <= 0) continue;
-    const series = navs[f.schemeCode];
-    if (!series?.length) return noNav(basket.id);
-    const first = firstIso(series);
-    if (first > startIso) startIso = first;
-  }
-  if (startIso > endIso) return noNav(basket.id);
-
-  const startDate = parseDay(startIso);
-  const inRange = navDatesInRange(basket.funds, navs, startIso, endIso);
-  if (!inRange.length) return noNav(basket.id);
-  const timeline =
-    inRange[0] === startIso ? inRange : [startIso, ...inRange];
-
-  return runBacktest(
-    basket,
+  const window = resolveBacktestWindow(basket, navs, settings);
+  if (!window) return noNav(basket.id);
+  const frame = alignNavsInRange(
+    basket.funds,
     navs,
-    settings,
-    startIso,
-    requestedStartIso,
-    startDate,
-    timeline,
-    plan,
+    window.startIso,
+    window.endIso,
   );
+  return runBacktestInFrame(basket, navs, frame, settings, window, plan, true);
+}
+
+export function backtestPlanInFrame(
+  basket: Basket,
+  navs: Record<string, NavPoint[]>,
+  frame: NavFrame,
+  settings: LabSettings,
+  plan: CashflowPlan,
+): BacktestResult {
+  const window = resolveBacktestWindow(basket, navs, settings);
+  if (!window) return noNav(basket.id);
+  return runBacktestInFrame(basket, navs, frame, settings, window, plan);
 }
 
 function sipInstallment(amount: number, sipIndex: number, stepUp: number): number {
@@ -155,152 +183,202 @@ function sipInstallment(amount: number, sipIndex: number, stepUp: number): numbe
   return amount * Math.pow(1 + stepUp, years);
 }
 
-function runBacktest(
-  basket: Basket,
-  navs: Record<string, NavPoint[]>,
-  settings: LabSettings,
+function exactFrameDateIndices(frame: NavFrame, startIso: string): number[] | null {
+  if (!frame.timeline.length) return null;
+  const indices: number[] = [];
+  for (let t = 0; t < frame.timeline.length; t++) {
+    if (frame.timeline[t] !== startIso) indices.push(t);
+  }
+  return indices;
+}
+
+function frameDateIndices(
+  frame: NavFrame,
+  funds: Basket["funds"],
   startIso: string,
-  requestedStartIso: string,
-  startDate: Date,
-  timeline: string[],
-  plan: CashflowPlan,
-): BacktestResult {
-  if (plan.kind === "lumpsum") {
-    const holdings: Record<string, number> = {};
-    for (const f of basket.funds) {
-      if (f.weight <= 0) continue;
-      const px = navOnOrBefore(navs[f.schemeCode], startIso);
-      if (px == null || px === 0) {
-        return noNav(basket.id);
-      }
-      holdings[f.schemeCode] = (settings.amount * f.weight) / 100 / px;
-    }
-    const series: TimePoint[] = [];
-    let peak = 0;
-    let mdd = 0;
-    for (const iso of timeline) {
-      let value = 0;
-      for (const f of basket.funds) {
-        if (f.weight <= 0) continue;
-        const px = navOnOrBefore(navs[f.schemeCode], iso);
-        if (px == null) {
-          value = NaN;
-          break;
-        }
-        value += holdings[f.schemeCode]! * px;
-      }
-      if (!Number.isFinite(value)) continue;
-      if (value > peak) peak = value;
-      const dd = peak > 0 ? ((value - peak) / peak) * 100 : 0;
-      if (dd < mdd) mdd = dd;
-      series.push({ x: iso, y: value, drawdown: dd });
-    }
-    if (series.length === 0) return noNav(basket.id);
-    const final = series.at(-1)?.y ?? 0;
-    const lastDate = parseDay(series.at(-1)!.x);
-    // Day-count / 365 using the last priced NAV date (matches SIP's final date).
-    const years =
-      (lastDate.getTime() - startDate.getTime()) / (365 * 86400000);
-    return {
-      basketId: basket.id,
-      series,
-      cashflow: {
-        mode: "lumpsum",
-        amount: settings.amount,
-        startIso,
-        requestedStartIso,
-      },
-      stats: {
-        initial: settings.amount,
-        final,
-        abs: ((final - settings.amount) / settings.amount) * 100,
-        cagr: cagr(settings.amount, final, years),
-        mdd,
-      },
-    };
+): number[] | null {
+  let lo = 0;
+  let hi = frame.timeline.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (frame.timeline[mid]! < startIso) lo = mid + 1;
+    else hi = mid;
   }
-
-  // SIP: invest settings.amount on first date and every month anniversary
-  const holdings: Record<string, { units: number; weight: number }> = {};
-  for (const f of basket.funds) {
-    if (f.weight <= 0) continue;
-    holdings[f.schemeCode] = { units: 0, weight: f.weight };
-  }
-  const series: TimePoint[] = [];
-  let totalInvested = 0;
-  let peak = 0;
-  let mdd = 0;
-  let nextSip = new Date(startDate);
-  let sipCount = 0;
-  const cashflows: { date: Date; amount: number }[] = [];
-
-  for (const iso of timeline) {
-    const day = parseDay(iso);
-    if (day >= nextSip) {
-      const skipStart =
-        plan.skipStartIso != null ? parseDay(plan.skipStartIso) : null;
-      const skipEnd = plan.skipEndIso != null ? parseDay(plan.skipEndIso) : null;
-      const inSkip =
-        skipStart != null &&
-        skipEnd != null &&
-        day >= skipStart &&
-        (plan.skipEndInclusive ? day <= skipEnd : day < skipEnd);
-      if (!inSkip) {
-        const installment = sipInstallment(
-          settings.amount,
-          sipCount,
-          plan.stepUp,
-        );
-        const adds: Record<string, number> = {};
-        let priced = true;
-        for (const f of basket.funds) {
-          if (f.weight <= 0) continue;
-          const px = navOnOrBefore(navs[f.schemeCode], iso);
-          if (px == null || px === 0) {
-            priced = false;
-            break;
-          }
-          adds[f.schemeCode] = (installment * f.weight) / 100 / px;
-        }
-        if (!priced) return noNav(basket.id);
-        for (const [code, units] of Object.entries(adds)) {
-          holdings[code]!.units += units;
-        }
-        cashflows.push({ date: new Date(day), amount: -installment });
-        totalInvested += installment;
-      }
-      sipCount += 1;
-      nextSip = addMonthsClamped(startDate, sipCount);
-    }
-    let value = 0;
-    for (const f of basket.funds) {
-      if (f.weight <= 0) continue;
-      const px = navOnOrBefore(navs[f.schemeCode], iso);
-      if (px == null) {
-        value = NaN;
+  const indices: number[] = [];
+  let hasExact = false;
+  let fundMask = 0;
+  let useMask = frame.presenceMask != null;
+  if (useMask) {
+    for (const fund of funds) {
+      const codePos = frame.codeIndex[fund.schemeCode];
+      if (codePos == null) {
+        useMask = false;
         break;
       }
-      value += holdings[f.schemeCode]!.units * px;
+      fundMask |= 1 << codePos;
     }
-    if (!Number.isFinite(value) || totalInvested === 0) continue;
-    if (value > peak) peak = value;
-    const dd = peak > 0 ? ((value - peak) / peak) * 100 : 0;
-    if (dd < mdd) mdd = dd;
-    series.push({ x: iso, y: value, drawdown: dd });
+  }
+  for (let t = lo; t < frame.timeline.length; t++) {
+    let included = false;
+    if (useMask) {
+      included = (frame.presenceMask![t]! & fundMask) !== 0;
+    } else {
+      for (const fund of funds) {
+        if (frame.present[fund.schemeCode]?.[t] === 1) {
+          included = true;
+          break;
+        }
+      }
+    }
+    if (!included) continue;
+    hasExact = true;
+    if (frame.timeline[t] !== startIso) indices.push(t);
+  }
+  return hasExact ? indices : null;
+}
+
+function rowValue(rows: number[][], units: number[], index: number): number {
+  let value = 0;
+  for (let i = 0; i < rows.length; i++) {
+    value += units[i]! * rows[i]![index]!;
+  }
+  return value;
+}
+
+function startValue(prices: number[], units: number[]): number {
+  let value = 0;
+  for (let i = 0; i < prices.length; i++) value += units[i]! * prices[i]!;
+  return value;
+}
+
+function pushValuedPoint(
+  series: TimePoint[],
+  iso: string,
+  value: number,
+  state: { peak: number; mdd: number },
+): void {
+  if (!Number.isFinite(value)) return;
+  if (value > state.peak) state.peak = value;
+  const dd = state.peak > 0 ? ((value - state.peak) / state.peak) * 100 : 0;
+  if (dd < state.mdd) state.mdd = dd;
+  series.push({ x: iso, y: value, drawdown: dd });
+}
+
+function runLumpsum(
+  basket: Basket,
+  funds: Basket["funds"],
+  settings: LabSettings,
+  window: ResolvedWindow,
+  frame: NavFrame,
+  rows: number[][],
+  startPrices: number[],
+  dateIndices: number[],
+): BacktestResult {
+  const units: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    units.push((settings.amount * funds[i]!.weight) / 100 / startPrices[i]!);
+  }
+  const series: TimePoint[] = [];
+  const state = { peak: 0, mdd: 0 };
+  pushValuedPoint(series, window.startIso, startValue(startPrices, units), state);
+  for (const index of dateIndices) {
+    pushValuedPoint(series, frame.timeline[index]!, rowValue(rows, units, index), state);
   }
   if (series.length === 0) return noNav(basket.id);
   const final = series.at(-1)?.y ?? 0;
-  if (series.length) {
-    cashflows.push({ date: parseDay(series.at(-1)!.x), amount: final });
+  const lastDate = parseIsoDay(series.at(-1)!.x);
+  // Day-count / 365 using the last priced NAV date (matches SIP's final date).
+  const years = (lastDate.getTime() - window.startDate.getTime()) / (365 * 86400000);
+  return {
+    basketId: basket.id,
+    series,
+    cashflow: {
+      mode: "lumpsum",
+      amount: settings.amount,
+      startIso: window.startIso,
+      requestedStartIso: window.requestedStartIso,
+    },
+    stats: {
+      initial: settings.amount,
+      final,
+      abs: ((final - settings.amount) / settings.amount) * 100,
+      cagr: cagr(settings.amount, final, years),
+      mdd: state.mdd,
+    },
+  };
+}
+
+function buySipAt(
+  funds: Basket["funds"],
+  rows: number[][],
+  startPrices: number[],
+  units: number[],
+  index: number,
+  installment: number,
+): boolean {
+  const adds: number[] = [];
+  for (let i = 0; i < funds.length; i++) {
+    const px = index < 0 ? startPrices[i]! : rows[i]![index]!;
+    if (!(px > 0)) return false;
+    adds.push((installment * funds[i]!.weight) / 100 / px);
   }
+  for (let i = 0; i < adds.length; i++) units[i] += adds[i]!;
+  return true;
+}
+
+function runSip(
+  basket: Basket,
+  funds: Basket["funds"],
+  settings: LabSettings,
+  window: ResolvedWindow,
+  frame: NavFrame,
+  rows: number[][],
+  startPrices: number[],
+  dateIndices: number[],
+  plan: Extract<CashflowPlan, { kind: "sip" }>,
+): BacktestResult {
+  const units = funds.map(() => 0);
+  const series: TimePoint[] = [];
+  const state = { peak: 0, mdd: 0 };
+  const cashflows: { date: Date; amount: number }[] = [];
+  const steps = [-1, ...dateIndices];
+  let totalInvested = 0;
+  let nextSipIso = formatIsoDay(window.startDate);
+  let sipCount = 0;
+
+  for (const index of steps) {
+    const iso = index < 0 ? window.startIso : frame.timeline[index]!;
+    if (iso >= nextSipIso) {
+      const inSkip =
+        plan.skipStartIso != null &&
+        plan.skipEndIso != null &&
+        iso >= plan.skipStartIso &&
+        (plan.skipEndInclusive ? iso <= plan.skipEndIso : iso < plan.skipEndIso);
+      if (!inSkip) {
+        const installment = sipInstallment(settings.amount, sipCount, plan.stepUp);
+        if (!buySipAt(funds, rows, startPrices, units, index, installment)) {
+          return noNav(basket.id);
+        }
+        cashflows.push({ date: parseIsoDay(iso), amount: -installment });
+        totalInvested += installment;
+      }
+      sipCount += 1;
+      nextSipIso = formatIsoDay(addMonthsClamped(window.startDate, sipCount));
+    }
+    const value = index < 0 ? startValue(startPrices, units) : rowValue(rows, units, index);
+    if (totalInvested > 0) pushValuedPoint(series, iso, value, state);
+  }
+  if (series.length === 0) return noNav(basket.id);
+  const final = series.at(-1)?.y ?? 0;
+  cashflows.push({ date: parseIsoDay(series.at(-1)!.x), amount: final });
   return {
     basketId: basket.id,
     series,
     cashflow: {
       mode: "sip",
       amount: settings.amount,
-      startIso,
-      requestedStartIso,
+      startIso: window.startIso,
+      requestedStartIso: window.requestedStartIso,
       stepUp: plan.stepUp,
       skipStartIso: plan.skipStartIso,
       skipEndIso: plan.skipEndIso,
@@ -309,12 +387,57 @@ function runBacktest(
     stats: {
       initial: totalInvested,
       final,
-      abs:
-        totalInvested > 0
-          ? ((final - totalInvested) / totalInvested) * 100
-          : 0,
+      abs: totalInvested > 0 ? ((final - totalInvested) / totalInvested) * 100 : 0,
       cagr: calculateXirr(cashflows),
-      mdd,
+      mdd: state.mdd,
     },
   };
+}
+
+function runBacktestInFrame(
+  basket: Basket,
+  navs: Record<string, NavPoint[]>,
+  frame: NavFrame,
+  settings: LabSettings,
+  window: ResolvedWindow,
+  plan: CashflowPlan,
+  exactFrame = false,
+): BacktestResult {
+  const funds = weightedFunds(basket);
+  const rows: number[][] = [];
+  const startPrices: number[] = [];
+  for (const fund of funds) {
+    const row = frame.prices[fund.schemeCode];
+    const px = navPointAtOrBefore(navs[fund.schemeCode] ?? [], window.startIso)?.nav ?? null;
+    if (!row || px == null || px === 0) return noNav(basket.id);
+    rows.push(row);
+    startPrices.push(px);
+  }
+  const dateIndices = exactFrame
+    ? exactFrameDateIndices(frame, window.startIso)
+    : frameDateIndices(frame, funds, window.startIso);
+  if (!dateIndices) return noNav(basket.id);
+  if (plan.kind === "lumpsum") {
+    return runLumpsum(
+      basket,
+      funds,
+      settings,
+      window,
+      frame,
+      rows,
+      startPrices,
+      dateIndices,
+    );
+  }
+  return runSip(
+    basket,
+    funds,
+    settings,
+    window,
+    frame,
+    rows,
+    startPrices,
+    dateIndices,
+    plan,
+  );
 }

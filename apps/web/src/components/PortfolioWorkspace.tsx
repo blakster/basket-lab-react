@@ -20,8 +20,10 @@ import {
   type PortfolioTransaction,
 } from "../lib/api/portfolio";
 import { ensureFilings } from "../lib/api/insights";
+import { formatMetricPct } from "../lib/backtest/metrics";
 import { formatCompactInr, formatInr } from "../lib/format";
 import { summarizeCommission, valuesForCommission } from "../lib/portfolio/commission";
+import { investedSummary, stockStatementPrice } from "../lib/portfolio/presentation";
 import {
   buildPortfolioBasket,
   loadCachedPortfolioNav,
@@ -47,8 +49,7 @@ import { PortfolioHealth } from "./PortfolioHealth";
 
 function formatPct(n: number | null): string {
   if (n === null || !Number.isFinite(n)) return "—";
-  const text = n.toFixed(2);
-  return `${text === "-0.00" ? "0.00" : text}%`;
+  return formatMetricPct(n);
 }
 
 function formatSignedInr(n: number): string {
@@ -325,13 +326,6 @@ export function PortfolioWorkspace() {
           .map((a) => a!.label);
         const kindLabel =
           instrument?.kind === "stock" ? "Stock" : instrument?.kind === "mf" ? "Mutual fund" : null;
-        const stockSnapshots =
-          instrument?.kind === "stock"
-            ? data.snapshots.filter((snap) => snap.instrumentId === position.instrumentId)
-            : [];
-        const stockSnapshotDates = new Set(stockSnapshots.map((snap) => snap.date));
-        const stockSnapshotUnits = stockSnapshots.reduce((sum, snap) => sum + snap.units, 0);
-        const stockSnapshotValue = stockSnapshots.reduce((sum, snap) => sum + snap.value, 0);
         const subtitle = [
           kindLabel,
           instrument?.kind === "stock" ? instrument.symbol : null,
@@ -353,8 +347,8 @@ export function PortfolioWorkspace() {
           valDate: valueDateByInstrument.get(position.instrumentId) ?? asOfDate,
           latestNav: latestNavByInstrument.get(position.instrumentId) ?? null,
           statementPrice:
-            instrument?.kind === "stock" && stockSnapshotDates.size === 1 && stockSnapshotUnits > 0
-              ? stockSnapshotValue / stockSnapshotUnits
+            instrument?.kind === "stock"
+              ? stockStatementPrice(data.snapshots, position.instrumentId)
               : null,
           gain,
           gainPct: covered && gain !== null && position.invested > 0 ? (gain / position.invested) * 100 : null,
@@ -563,13 +557,7 @@ export function PortfolioWorkspace() {
                 {derived.totals.invested === null ? "—" : formatInr(derived.totals.invested)}
               </span>
               <span className="kpi-sub">
-                {derived.totals.invested === null
-                  ? derived.totals.income > 0
-                    ? `Cost history incomplete · plus ${formatInr(derived.totals.income)} dividends`
-                    : "Cost history incomplete"
-                  : derived.totals.income > 0
-                    ? `Plus ${formatInr(derived.totals.income)} dividends`
-                    : "Money you put in"}
+                {investedSummary(derived.totals.invested, derived.totals.income)}
               </span>
             </div>
             <div className="desk-kpi surface-raised">
