@@ -87,7 +87,8 @@ function readBasket(value: unknown): Basket | null {
     typeof name !== "string" ||
     typeof color !== "string" ||
     typeof active !== "boolean" ||
-    !Array.isArray(value.funds)
+    !Array.isArray(value.funds) ||
+    value.funds.length === 0
   ) {
     return null;
   }

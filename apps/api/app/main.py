@@ -65,7 +65,7 @@ def _error_response(status_code: int, error: str, message: str) -> JSONResponse:
 
 async def _json_body(request: Request, *, empty: object = None) -> object:
     raw = await request.body()
-    if not raw.strip() and empty is not None:
+    if raw == b"" and empty is not None:
         return empty
     if not request.headers.get("content-type", "").lower().startswith("application/json"):
         raise HTTPException(status_code=415, detail="Expected application/json.")

@@ -30,7 +30,7 @@ const basketArb = fc.record({
       weight: fc.double({ min: 0, max: 100, noNaN: true }),
       locked: fc.boolean(),
     }),
-    { maxLength: 5 },
+    { minLength: 1, maxLength: 5 },
   ),
 });
 

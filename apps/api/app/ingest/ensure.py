@@ -72,7 +72,8 @@ def ensure_filings(
             continue
         statuses.append(_status_for(conn, code, month, now, existing[code], outcomes.get(code)))
         record_filing_status(conn, statuses[-1], commit=False)
-    conn.commit()
+    if pending:
+        conn.commit()
 
     return {
         "fetched": fetched,
