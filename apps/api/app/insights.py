@@ -34,7 +34,7 @@ def compute_insights(
         basket_id = str(raw.get("id", ""))
         funds = raw.get("funds") or []
         rolled, isin_weights, isin_names, has_filing = _roll_basket(funds, filing_data)
-        coverage = _filing_coverage(funds, filings_by_code)
+        coverage = _filing_coverage(funds, filings_by_code, filing_data.as_of)
         out_baskets.append({"id": basket_id, **rolled, **coverage})
         if has_filing:
             filing_weights.append((basket_id, isin_weights, isin_names))
@@ -83,6 +83,7 @@ def compute_insights(
 def _filing_coverage(
     funds: list[dict[str, Any]],
     filings_by_code: dict[str, FilingStatus],
+    loaded_dates: dict[str, str],
 ) -> dict[str, Any]:
     filings: list[dict[str, object]] = []
     covered = 0
@@ -113,13 +114,22 @@ def _filing_coverage(
     return {
         "filings": filings,
         "filingCoverage": {"covered": covered, "total": len(funds)},
-        "filingAsOf": latest_as_of,
+        "filingAsOf": _loaded_as_of(funds, loaded_dates) or latest_as_of,
     }
+
+
+def _loaded_as_of(funds: list[dict[str, Any]], loaded_dates: dict[str, str]) -> str | None:
+    loaded = None
+    for fund in funds:
+        date = loaded_dates.get(str(fund.get("schemeCode") or "").strip())
+        if date and (loaded is None or date > loaded):
+            loaded = date
+    return loaded
 
 
 def _latest_as_of(conn: sqlite3.Connection) -> str | None:
     row = conn.execute(
-        "SELECT MAX(as_of) FROM (SELECT MAX(as_of) AS as_of FROM holdings UNION ALL SELECT MAX(as_of) AS as_of FROM mixes)"
+        "SELECT COALESCE((SELECT MAX(as_of) FROM holdings), (SELECT MAX(as_of) FROM mixes))"
     ).fetchone()
     return row[0] if row is not None else None
 
@@ -138,21 +148,22 @@ def _load_filing_data(conn: sqlite3.Connection, schemes: list[str]) -> _FilingDa
         return _FilingData({}, {}, {}, {})
     holding_dates = _latest_dates(conn, "holdings", unique)
     mix_dates = _latest_dates(conn, "mixes", unique)
+    fundamental_dates = _latest_dates(conn, "fundamentals", unique)
     as_of = {}
     for scheme in unique:
         date = holding_dates.get(scheme) or mix_dates.get(scheme)
         if date:
             as_of[scheme] = date
-    holdings = _load_rows(conn, as_of, """
+    holdings = _load_rows(conn, holding_dates, """
         SELECT isin, instrument_name, asset_class, sector, rating,
                market_cap_bucket, weight_pct, scheme_code
         FROM holdings
     """)
-    mix_rows = _load_rows(conn, as_of, """
+    mix_rows = _load_rows(conn, mix_dates, """
         SELECT label, weight_pct, scheme_code, kind
         FROM mixes
     """)
-    fundamental_rows = _load_rows(conn, as_of, """
+    fundamental_rows = _load_rows(conn, fundamental_dates, """
         SELECT expense_ratio, pe, aum_cr, turnover, scheme_code
         FROM fundamentals
     """)

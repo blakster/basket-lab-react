@@ -6,6 +6,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.db import init_db
+from app.filing_status import FilingStatus, record_filing_status
 from app.insights import CREDIT_NOTE_NO_DEBT, compute_insights
 
 
@@ -23,6 +24,42 @@ def _insert_holding(conn, scheme, isin, name, weight, asset="equity", sector="Ba
 
 def _body(*baskets):
     return {"baskets": [{"id": bid, "funds": funds} for bid, funds in baskets]}
+
+
+def test_newer_mix_does_not_hide_older_holdings_or_relabel_them():
+    with tempfile.TemporaryDirectory() as tmp:
+        conn = _conn(tmp)
+        conn.execute(
+            "INSERT INTO holdings (as_of, scheme_code, isin, instrument_name, asset_class, sector, rating, market_cap_bucket, weight_pct) VALUES ('2026-07-31', 's', 'INE000000001', 'July Bank', 'equity', 'Banks', NULL, 'large', 10)"
+        )
+        conn.execute(
+            "INSERT INTO mixes (as_of, scheme_code, kind, label, weight_pct) VALUES ('2026-08-31', 's', 'sector', 'August Sector', 40)"
+        )
+        conn.execute(
+            "INSERT INTO fundamentals (as_of, scheme_code, expense_ratio, pe, aum_cr, turnover) VALUES ('2026-08-31', 's', 0.5, 20, 100, NULL)"
+        )
+        record_filing_status(
+            conn,
+            FilingStatus(
+                scheme_code="s",
+                state="fresh",
+                requested_month="2026-09",
+                attempted_at="2026-09-01T00:00:00+00:00",
+                finished_at="2026-09-01T00:00:01+00:00",
+                as_of="2026-08-31",
+                amc=None,
+                source_url=None,
+                reason=None,
+            ),
+        )
+        result = compute_insights(conn, _body(("b", [{"schemeCode": "s", "weight": 100}])))
+        conn.close()
+    basket = result["baskets"][0]
+    assert result["asOf"] == "2026-07-31"
+    assert basket["filingAsOf"] == "2026-07-31"
+    assert basket["holdings"][0]["name"] == "July Bank"
+    assert basket["sector"].get("August Sector") == pytest.approx(40)
+    assert basket["expenseRatio"] == pytest.approx(0.5)
 
 
 @given(
