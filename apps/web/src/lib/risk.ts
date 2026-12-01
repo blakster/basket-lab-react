@@ -44,7 +44,11 @@ function parseIsoDayMs(iso: string): number {
     const year = y0 * 1000 + y1 * 100 + y2 * 10 + y3;
     const monthIndex = m0 * 10 + m1 - 1;
     const day = d0 * 10 + d1;
-    return new Date(year, monthIndex, day).getTime();
+    // new Date(year, ...) maps years 0–99 onto 1900–1999.
+    const date = new Date(0);
+    date.setFullYear(year, monthIndex, day);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
   }
   return parseIsoDay(iso).getTime();
 }

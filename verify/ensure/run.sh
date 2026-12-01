@@ -5,7 +5,9 @@ jar="$dir/.tools/tla2tools.jar"
 url="https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
 mkdir -p "$dir/.tools"
 if [ ! -f "$jar" ]; then
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$jar" "$url"
+  partial="$jar.partial"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$partial" "$url"
+  mv "$partial" "$jar"
 fi
 mode="${1:-ok}"
 if [ "$mode" = "bug" ]; then
