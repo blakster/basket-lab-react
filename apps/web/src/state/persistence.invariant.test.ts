@@ -18,7 +18,7 @@ const settingsArb = fc.record({
 });
 
 const basketArb = fc.record({
-  id: fc.string({ minLength: 1, maxLength: 12 }),
+  id: fc.string({ minLength: 1, maxLength: 12 }).filter((id) => id.trim() === id),
   name: fc.string({ minLength: 1, maxLength: 20 }).filter((name) => name.trim().length > 0),
   color: fc.string({ maxLength: 12 }),
   active: fc.boolean(),

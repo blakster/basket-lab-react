@@ -234,14 +234,12 @@ export function makePortfolioFixture(input: {
     codeByInstrument.set(id, code);
     navByCode.set(code, navSeriesFromDates(seed + instrument * 37, dates, 0));
     let units = 0;
-    let invested = 0;
     for (let m = 0; m < input.years * 12; m++) {
       const date = dates[(m * monthStep + instrument) % dates.length]!;
       const amount = 2500 + ((instrument * 17 + m * 13) % 900);
       const nav = 25 + instrument + m * 0.03;
       const delta = amount / nav;
       units += delta;
-      invested += amount;
       transactions.push({
         id: `tx-${instrument}-${m}`,
         accountId: `cams:${instrument % 4}`,
@@ -264,7 +262,6 @@ export function makePortfolioFixture(input: {
       value,
     });
     snapshotValue.set(id, { date: asOf, value });
-    void invested;
   }
   transactions.sort((a, b) => a.date.localeCompare(b.date));
   return {

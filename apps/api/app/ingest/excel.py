@@ -44,6 +44,8 @@ def scan_sheet_rows_metrics(ws) -> tuple[list[dict[str, Any]] | None, dict[str, 
     scheme_text = ""
 
     for row_index, row in enumerate(ws.iter_rows(values_only=True), start=1):
+        if row is None:
+            continue
         _metrics_from_row(row, metrics)
         if header is None:
             texts = [_cell_text(c) for c in row]

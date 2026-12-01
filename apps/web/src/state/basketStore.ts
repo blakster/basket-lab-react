@@ -84,6 +84,7 @@ function readBasket(value: unknown): Basket | null {
   const { id, name, color, active } = value;
   if (
     typeof id !== "string" ||
+    !id.trim() ||
     typeof name !== "string" ||
     typeof color !== "string" ||
     typeof active !== "boolean" ||
