@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, example, given, settings, strategies as st
 from openpyxl import Workbook
 
+import app.ingest.ensure as ensure_module
 import app.main as main_module
 from app.db import connect_db, init_db
 from app.filing_status import FilingStatus, record_filing_status
@@ -530,14 +531,25 @@ def test_e462f46_ingest_writer_locks_never_overlap(monkeypatch, kinds):
         return {"ok": True}
 
     monkeypatch.setattr(main_module, "run_ingest", lambda *args, **kwargs: critical())
-    monkeypatch.setattr(main_module, "ensure_filings", lambda *args, **kwargs: critical())
     monkeypatch.setattr(main_module, "upload_filing", lambda *args, **kwargs: critical())
+
+    def persist(*_args, **_kwargs):
+        critical()
+        return SimpleNamespace(amc=None, source_url=None)
+
+    monkeypatch.setattr(ensure_module, "persist_fund_details", persist)
 
     def call(kind):
         if kind == 0:
             return main_module._locked_run_ingest(None, month="2026-09", files=[], notes=None, master=None)
         if kind == 1:
-            return main_module._locked_ensure_filings(None, [], incoming=None)
+            # The fetch stays outside the lock. The overlap is the persist.
+            with tempfile.TemporaryDirectory() as tmp:
+                conn = init_db(f"{tmp}/basket.sqlite")
+                try:
+                    return ensure_filings(conn, ["1"], month="2026-09", fetch=lambda _code: {})
+                finally:
+                    conn.close()
         return main_module._locked_upload_filing(None, "1", SimpleNamespace(name="x.csv"), month="2026-09")
 
     with ThreadPoolExecutor(max_workers=len(kinds)) as pool:
