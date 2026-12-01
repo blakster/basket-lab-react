@@ -50,7 +50,11 @@ def ensure_filings(
     now = datetime.now(timezone.utc).isoformat()
     statuses: list[FilingStatus] = []
     with WRITE_LOCK:
-        for code in pending:
+        # Another ensure may have persisted while this one was fetching.
+        # Do not replace that fresh row with this request's failure.
+        current = filing_statuses(conn, codes, month)
+        still = [code for code in pending if current[code].state != "fresh"]
+        for code in still:
             payload = fetched_payloads[code]
             if isinstance(payload, FoliyoError):
                 outcomes[code] = (payload.failure, None, None, payload.reason)
@@ -69,12 +73,12 @@ def ensure_filings(
                 houses.append(saved.amc)
             outcomes[code] = ("fresh", saved.amc, saved.source_url, None)
         for code in codes:
-            if code not in pending:
-                statuses.append(existing[code])
+            if code not in still:
+                statuses.append(current[code])
                 continue
-            statuses.append(_status_for(conn, code, month, now, existing[code], outcomes.get(code)))
+            statuses.append(_status_for(conn, code, month, now, current[code], outcomes.get(code)))
             record_filing_status(conn, statuses[-1], commit=False)
-        if pending:
+        if still:
             conn.commit()
 
     return {

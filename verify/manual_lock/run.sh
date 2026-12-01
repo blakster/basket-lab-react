@@ -15,7 +15,9 @@ fi
 mkdir -p "$dir/.tools"
 if [ ! -f "$jar" ]; then
   partial="$(mktemp "$dir/.tools/tla.XXXXXX")"
+  trap 'rm -f "$partial"' EXIT
   curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$partial" "$url"
   mv "$partial" "$jar"
+  trap - EXIT
 fi
 exec java -XX:+UseParallelGC -jar "$jar" -config "$dir/${spec}.cfg" "$dir/${spec}.tla"
