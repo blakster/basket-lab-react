@@ -519,7 +519,7 @@ def test_20877c3_degraded_depository_parse_never_wipes_holdings(name, balance, v
 @given(balance=st.one_of(
     st.floats(min_value=0.01, max_value=1000000, allow_nan=False).map(str),
     st.just("0"),
-    st.sampled_from(["not-a-number", "", " "]),
+    st.sampled_from(["not-a-number", "NaN", "Infinity", "", " "]),
 ))
 def test_80425d9_positive_balance_without_holdings_is_not_liquidation(balance):
     rows_or_error = demat_data([demat_account(balance=balance)])

@@ -196,8 +196,10 @@ def _locked_run_ingest(db, *, month, files, notes, master):
 
 
 def _locked_ensure_filings(db, codes, *, incoming):
-    with _INGEST_LOCK:
-        return ensure_filings(db, codes)
+    # Foliyo fetches stay outside WRITE_LOCK. ensure_filings takes the lock
+    # only around the shared-connection writes.
+    del incoming
+    return ensure_filings(db, codes)
 
 
 def _locked_upload_filing(db, scheme, path, *, month):

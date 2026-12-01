@@ -42,38 +42,40 @@ def ensure_filings(
 
     fetched_payloads = _fetch_all(fetch_fn, pending)
 
+    from app.db import WRITE_LOCK
+
     outcomes: dict[str, tuple[str, str | None, str | None, str | None]] = {}
     houses: list[str] = []
     fetched = 0
-    for code in pending:
-        payload = fetched_payloads[code]
-        if isinstance(payload, FoliyoError):
-            outcomes[code] = (payload.failure, None, None, payload.reason)
-            continue
-        if isinstance(payload, Exception):
-            # Unexpected fetch error: abort here, after earlier codes persisted,
-            # exactly as the sequential loop did.
-            raise payload
-        try:
-            saved = persist_fund_details(conn, code, payload)
-        except FoliyoError as exc:
-            outcomes[code] = (exc.failure, None, None, exc.reason)
-            continue
-        fetched += 1
-        if saved.amc:
-            houses.append(saved.amc)
-        outcomes[code] = ("fresh", saved.amc, saved.source_url, None)
-
     now = datetime.now(timezone.utc).isoformat()
     statuses: list[FilingStatus] = []
-    for code in codes:
-        if code not in pending:
-            statuses.append(existing[code])
-            continue
-        statuses.append(_status_for(conn, code, month, now, existing[code], outcomes.get(code)))
-        record_filing_status(conn, statuses[-1], commit=False)
-    if pending:
-        conn.commit()
+    with WRITE_LOCK:
+        for code in pending:
+            payload = fetched_payloads[code]
+            if isinstance(payload, FoliyoError):
+                outcomes[code] = (payload.failure, None, None, payload.reason)
+                continue
+            if isinstance(payload, Exception):
+                # Unexpected fetch error: abort here, after earlier codes persisted,
+                # exactly as the sequential loop did.
+                raise payload
+            try:
+                saved = persist_fund_details(conn, code, payload)
+            except FoliyoError as exc:
+                outcomes[code] = (exc.failure, None, None, exc.reason)
+                continue
+            fetched += 1
+            if saved.amc:
+                houses.append(saved.amc)
+            outcomes[code] = ("fresh", saved.amc, saved.source_url, None)
+        for code in codes:
+            if code not in pending:
+                statuses.append(existing[code])
+                continue
+            statuses.append(_status_for(conn, code, month, now, existing[code], outcomes.get(code)))
+            record_filing_status(conn, statuses[-1], commit=False)
+        if pending:
+            conn.commit()
 
     return {
         "fetched": fetched,
