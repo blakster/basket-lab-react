@@ -91,6 +91,11 @@ def ok(response):
 
 def run_benchmarks(ctx: BenchContext, tmp: Path, *, reps: int) -> list[BenchResult]:
     results: list[BenchResult] = []
+    missing = object()
+    saved = {
+        name: getattr(app.state, name, missing)
+        for name in ("db", "cache_db_path", "scheme_master")
+    }
     app.state.db = ctx.conn
     app.state.cache_db_path = str(ctx.path)
     app.state.scheme_master = ctx.master
@@ -109,6 +114,12 @@ def run_benchmarks(ctx: BenchContext, tmp: Path, *, reps: int) -> list[BenchResu
     finally:
         commission_module.fetch_expense_ratio = old_commission_fetch
         ensure_module.fetch_fund_details = old_ensure_fetch
+        for name, value in saved.items():
+            if value is missing:
+                if hasattr(app.state, name):
+                    delattr(app.state, name)
+            else:
+                setattr(app.state, name, value)
     return results
 
 

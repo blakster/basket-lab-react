@@ -1,8 +1,22 @@
 from __future__ import annotations
 
-import calendar
 import re
 import sqlite3
+
+_MONTHS = (
+    ("january", "jan"),
+    ("february", "feb"),
+    ("march", "mar"),
+    ("april", "apr"),
+    ("may", "may"),
+    ("june", "jun"),
+    ("july", "jul"),
+    ("august", "aug"),
+    ("september", "sep"),
+    ("october", "oct"),
+    ("november", "nov"),
+    ("december", "dec"),
+)
 
 _FILE = re.compile(r"\.(xlsx|xlsm|xls|zip)(?:$|\?)", re.I)
 _SKIP = re.compile(r"fortnight|fort-night|risk.?param|factsheet|\.pdf", re.I)
@@ -64,8 +78,7 @@ def _url_recency(url: str) -> tuple[int, int, int, str]:
     y = re.search(r"(20\d{2})", text)
     if y:
         year = int(y.group(1))
-    for number in range(1, 13):
-        names = (calendar.month_name[number].lower(), calendar.month_abbr[number].lower())
+    for number, names in enumerate(_MONTHS, start=1):
         if any(
             re.search(rf"\b{name}\b", text) or f"-{name}" in text or f"_{name}" in text
             for name in names

@@ -64,7 +64,13 @@ function mapRows(
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
     const date = dateOf(row.date);
-    const nav = typeof row.nav === "number" ? row.nav : Number(row.nav);
+    const raw = row.nav;
+    const nav =
+      typeof raw === "number"
+        ? raw
+        : typeof raw === "string" && raw.trim() !== ""
+          ? Number(raw)
+          : Number.NaN;
     if (date && Number.isFinite(nav)) out.push({ date, nav });
   }
   return sortAscending(out);
@@ -76,9 +82,9 @@ function mapTigZigRows(rows: RawNavRow[] | undefined): NavPoint[] {
 
 /** MFAPI dates are DD-MM-YYYY. */
 function mfapiDateToIso(ddmmyyyy: unknown): string | null {
-  if (typeof ddmmyyyy !== "string") return null;
-  const [dd, mm, yyyy] = ddmmyyyy.split("-");
-  const iso = `${yyyy}-${mm}-${dd}`;
+  if (typeof ddmmyyyy !== "string" || ddmmyyyy.length !== 10) return null;
+  if (ddmmyyyy.charCodeAt(2) !== 45 || ddmmyyyy.charCodeAt(5) !== 45) return null;
+  const iso = `${ddmmyyyy.slice(6, 10)}-${ddmmyyyy.slice(3, 5)}-${ddmmyyyy.slice(0, 2)}`;
   return validIsoDate(iso) ? iso : null;
 }
 

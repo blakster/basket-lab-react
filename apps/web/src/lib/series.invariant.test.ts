@@ -157,12 +157,16 @@ describe("date timeline invariants", () => {
             })),
           };
           const actual = navsForBasket(basket, navs);
-          const expectedEntries = basket.funds
-            .filter((fund) => fund.weight > 0)
-            .flatMap((fund) => {
-              const series = navs[fund.schemeCode];
-              return series?.length ? [[fund.schemeCode, series] as const] : [];
-            });
+          const expectedEntries = [
+            ...new Map(
+              basket.funds
+                .filter((fund) => fund.weight > 0)
+                .flatMap((fund) => {
+                  const series = navs[fund.schemeCode];
+                  return series?.length ? [[fund.schemeCode, series] as const] : [];
+                }),
+            ),
+          ];
           expect(Object.keys(actual).sort()).toEqual(
             expectedEntries.map(([code]) => code).sort(),
           );

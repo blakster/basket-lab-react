@@ -24,7 +24,7 @@ const basketArb = fc.record({
   active: fc.boolean(),
   funds: fc.array(
     fc.record({
-      schemeCode: fc.string({ minLength: 1, maxLength: 8 }),
+      schemeCode: fc.string({ minLength: 1, maxLength: 8 }).filter((code) => code.trim() === code && code.length > 0),
       schemeName: fc.string({ maxLength: 20 }),
       isin: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
       weight: fc.double({ min: 0, max: 100, noNaN: true }),

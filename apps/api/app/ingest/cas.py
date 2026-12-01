@@ -186,8 +186,8 @@ def map_demat_statement(data):
         for demat in data["accounts"]:
             try:
                 balance = Decimal(str(demat.get("balance") or "0"))
-            except InvalidOperation:
-                continue
+            except InvalidOperation as exc:
+                raise ValueError("Statement balances could not be read; nothing to import.") from exc
             if balance > 0:
                 raise ValueError("Statement balances could not be read; nothing to import.")
     return {"accounts": list(accounts.values()), "instruments": list(instruments.values()),

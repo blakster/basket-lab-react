@@ -10,7 +10,10 @@ fi
 mode="${1:-ok}"
 if [ "$mode" = "bug" ]; then
   spec="ManualLockBug"
-else
+elif [ "$mode" = "ok" ]; then
   spec="ManualLock"
+else
+  echo "usage: $0 [ok|bug]" >&2
+  exit 2
 fi
 exec java -XX:+UseParallelGC -jar "$jar" -config "$dir/${spec}.cfg" "$dir/${spec}.tla"

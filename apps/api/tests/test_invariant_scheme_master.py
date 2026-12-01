@@ -114,4 +114,8 @@ def test_failed_scheme_master_load_is_not_cached(monkeypatch):
         "load_cached",
         classmethod(lambda cls, path: SchemeMaster.from_rows([_row("ok", "OK Fund")])),
     )
-    assert _scheme_master(app).by_code("ok") is not None
+    try:
+        assert _scheme_master(app).by_code("ok") is not None
+    finally:
+        if hasattr(app.state, "scheme_master"):
+            delattr(app.state, "scheme_master")

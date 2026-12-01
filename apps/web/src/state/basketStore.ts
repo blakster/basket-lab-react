@@ -31,17 +31,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function validIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 function validSettings(value: unknown): value is LabSettings {
   if (!isRecord(value)) return false;
   const periods = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"];
+  const start = value.customStart;
+  const end = value.customEnd;
   return (
     (value.mode === "lumpsum" || value.mode === "sip") &&
     typeof value.amount === "number" &&
     Number.isFinite(value.amount) &&
     typeof value.period === "string" &&
     periods.includes(value.period) &&
-    (typeof value.customStart === "string" || value.customStart === null) &&
-    (typeof value.customEnd === "string" || value.customEnd === null)
+    (start === null || (typeof start === "string" && validIsoDate(start))) &&
+    (end === null || (typeof end === "string" && validIsoDate(end)))
   );
 }
 
@@ -50,17 +63,20 @@ function validSettings(value: unknown): value is LabSettings {
 function readFund(value: unknown): FundLine | null {
   if (!isRecord(value)) return null;
   const { schemeCode, schemeName, weight, isin, locked } = value;
+  const code = typeof schemeCode === "string" ? schemeCode.trim() : "";
   if (
-    typeof schemeCode !== "string" ||
+    !code ||
     typeof schemeName !== "string" ||
     typeof weight !== "number" ||
     !Number.isFinite(weight) ||
+    weight < 0 ||
+    weight > 100 ||
     (isin != null && typeof isin !== "string") ||
     (locked !== undefined && typeof locked !== "boolean")
   ) {
     return null;
   }
-  return { schemeCode, schemeName, isin: isin ?? null, weight, locked: locked ?? false };
+  return { schemeCode: code, schemeName, isin: isin ?? null, weight, locked: locked ?? false };
 }
 
 function readBasket(value: unknown): Basket | null {

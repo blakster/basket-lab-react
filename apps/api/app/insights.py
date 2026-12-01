@@ -138,11 +138,11 @@ def _load_filing_data(conn: sqlite3.Connection, schemes: list[str]) -> _FilingDa
         return _FilingData({}, {}, {}, {})
     holding_dates = _latest_dates(conn, "holdings", unique)
     mix_dates = _latest_dates(conn, "mixes", unique)
-    as_of = {
-        scheme: holding_dates.get(scheme) or mix_dates[scheme]
-        for scheme in unique
-        if scheme in holding_dates or scheme in mix_dates
-    }
+    as_of = {}
+    for scheme in unique:
+        date = holding_dates.get(scheme) or mix_dates.get(scheme)
+        if date:
+            as_of[scheme] = date
     holdings = _load_rows(conn, as_of, """
         SELECT isin, instrument_name, asset_class, sector, rating,
                market_cap_bucket, weight_pct, scheme_code

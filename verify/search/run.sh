@@ -10,7 +10,10 @@ fi
 mode="${1:-ok}"
 if [ "$mode" = "bug" ]; then
   spec="FundSearchBug"
-else
+elif [ "$mode" = "ok" ]; then
   spec="FundSearch"
+else
+  echo "usage: $0 [ok|bug]" >&2
+  exit 2
 fi
 exec java -XX:+UseParallelGC -jar "$jar" -config "$dir/${spec}.cfg" "$dir/${spec}.tla"

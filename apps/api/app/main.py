@@ -73,7 +73,7 @@ async def _json_body(request: Request, *, empty: object = None) -> object:
         raise HTTPException(status_code=422, detail="Invalid JSON body.")
     try:
         return json.loads(raw)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise HTTPException(status_code=422, detail="Invalid JSON body.") from exc
 
 

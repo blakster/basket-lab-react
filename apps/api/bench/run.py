@@ -21,6 +21,8 @@ def main() -> None:
     parser.add_argument("--reps", type=int, default=5)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.reps < 1:
+        parser.error("--reps must be greater than zero")
 
     with tempfile.TemporaryDirectory(prefix="basket-api-bench-") as tmp_s:
         tmp = Path(tmp_s)

@@ -523,15 +523,17 @@ def test_20877c3_degraded_depository_parse_never_wipes_holdings(name, balance, v
 ))
 def test_80425d9_positive_balance_without_holdings_is_not_liquidation(balance):
     rows_or_error = demat_data([demat_account(balance=balance)])
+    raw = "" if balance is None else str(balance)
     try:
-        positive = float(balance) > 0
+        number = float(raw) if raw else 0.0
     except ValueError:
-        positive = False
-    if positive:
+        number = float("nan")
+    if not number == number or number > 0:
         with pytest.raises(ValueError, match="balances could not be read"):
             map_demat_statement(rows_or_error)
     else:
-        assert map_demat_statement(rows_or_error)["snapshots"] == []
+        mapped = map_demat_statement(rows_or_error)
+        assert mapped["snapshots"] == []
 
 
 @PROP

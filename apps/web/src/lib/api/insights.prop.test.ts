@@ -44,8 +44,9 @@ describe("19b162a: one filing rejection rule for size and extension", () => {
         fc.oneof(validExtArb, invalidExtArb),
         fc.integer({ min: 0, max: FILING_MAX_BYTES + 1024 }),
         (base, ext, size) => {
-          const supported = /^(xlsx|xls|xlsm|csv)$/i.test(ext);
-          const rejected = filingFileRejected(fakeFile(`${base}.${ext}`, size));
+          const name = `${base}.${ext}`;
+          const supported = /\.(xlsx|xls|xlsm|csv)$/i.test(name);
+          const rejected = filingFileRejected(fakeFile(name, size));
           expect(rejected).toBe(!supported || size > FILING_MAX_BYTES);
         },
       ),
@@ -62,11 +63,12 @@ describe("19b162a: one filing rejection rule for size and extension", () => {
         fc.oneof(validExtArb, invalidExtArb),
         fc.integer({ min: 0, max: FILING_MAX_BYTES + 1024 }),
         async (base, ext, size) => {
-          const supported = /^(xlsx|xls|xlsm|csv)$/i.test(ext);
+          const name = `${base}.${ext}`;
+          const supported = /\.(xlsx|xls|xlsm|csv)$/i.test(name);
           if (supported && size <= FILING_MAX_BYTES) return;
           const fetchSpy = vi.spyOn(globalThis, "fetch");
           await expect(
-            uploadFiling("118741", fakeFile(`${base}.${ext}`, size)),
+            uploadFiling("118741", fakeFile(name, size)),
           ).rejects.toThrow(FILING_FILE_REJECT_MESSAGE);
           expect(fetchSpy).not.toHaveBeenCalled();
           fetchSpy.mockRestore();

@@ -54,6 +54,13 @@ def upload_filing(conn, scheme_code: str, path: Path, *, month: str) -> FilingSt
     as_of = metrics["as_of"] or next((r.get("as_of") for r in rows if r.get("as_of")), None)
     if not as_of:
         as_of = f"{month}-01"
+    state = "fresh" if str(as_of).startswith(month) else "stale"
+    now = datetime.now(timezone.utc).isoformat()
+    status = FilingStatus(
+        scheme_code=scheme_code, state=state, requested_month=month,
+        attempted_at=now, finished_at=now, as_of=str(as_of), amc=None,
+        source_url=None, reason="user upload",
+    )
     with conn:
         replace_scheme_holdings(conn, scheme_code, commit=False)
         load_holdings(conn, _prepare_rows(rows, scheme_code, str(as_of)), commit=False)
@@ -65,12 +72,5 @@ def upload_filing(conn, scheme_code: str, path: Path, *, month: str) -> FilingSt
             aum_cr=metrics["aum_cr"],
             turnover=metrics["turnover"],
         )
-    state = "fresh" if str(as_of).startswith(month) else "stale"
-    now = datetime.now(timezone.utc).isoformat()
-    status = FilingStatus(
-        scheme_code=scheme_code, state=state, requested_month=month,
-        attempted_at=now, finished_at=now, as_of=str(as_of), amc=None,
-        source_url=None, reason="user upload",
-    )
-    record_filing_status(conn, status)
+        record_filing_status(conn, status, commit=False)
     return status
