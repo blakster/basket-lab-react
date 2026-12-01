@@ -25,6 +25,7 @@ import {
   benchmarkForResult,
   concentrationFromHoldings,
   equityMeters,
+  formatFilingMetric,
   growthFromResult,
   overlapForBasket,
   redFlags,
@@ -40,7 +41,11 @@ import {
   type CashflowSpec,
   type DatedReturn,
 } from "../lib/risk";
-import { computeMetrics } from "../lib/backtest/metrics";
+import {
+  computeMetrics,
+  formatMetricPct as formatPct,
+  formatMetricRatio as formatFixed,
+} from "../lib/backtest/metrics";
 import { resolveRange } from "../lib/resolveSettings";
 import { seriesKey } from "../lib/series";
 import { runIsStale } from "../lib/runFreshness";
@@ -48,30 +53,13 @@ import { inkAlpha } from "../lib/theme";
 import { scriptScrollBehavior } from "../lib/motion";
 import { useLab } from "../state/LabContext";
 import type { BacktestResult, Basket, LabSettings } from "../types";
-import {
-  MixCompareChart,
-  type MixSeries,
-} from "./LabCharts";
+import { MixStripChart } from "./LabPlots";
+import type { MixSeries } from "./chartFormat";
 
 import { BasketSwitch, basketSwitchTabId } from "./BasketSwitch";
 import { OverlapBlock, PortfolioDesk } from "./PortfolioDesk";
 
 const EQUITY_ORDER = ["large", "mid", "small", "unclassified"] as const;
-
-function formatPct(n: number): string {
-  const text = n.toFixed(2);
-  return `${text === "-0.00" ? "0.00" : text}%`;
-}
-
-/** Never substitute 0 for a JSON-null PE / expense. */
-function formatFilingMetric(
-  value: number | null,
-  incomplete: boolean,
-): string {
-  if (value == null) return "not in filing";
-  const text = value.toFixed(2);
-  return incomplete ? `${text} incomplete` : text;
-}
 
 function formatLabel(key: string): string {
   if (!key) return key;
@@ -110,10 +98,6 @@ function basketName(id: string, labBaskets: Basket[]): string {
   return labBaskets.find((b) => b.id === id)?.name ?? id;
 }
 
-function basketColor(id: string, labBaskets: Basket[]): string {
-  return labBaskets.find((b) => b.id === id)?.color ?? "var(--ink)";
-}
-
 function cashflowOf(settings: LabSettings): CashflowSpec {
   const { start } = resolveRange(
     settings.period,
@@ -123,52 +107,38 @@ function cashflowOf(settings: LabSettings): CashflowSpec {
   return { mode: settings.mode, amount: settings.amount, startIso: start };
 }
 
-function formatFixed(n: number): string {
-  const text = n.toFixed(2);
-  return text === "-0.00" ? "0.00" : text;
-}
-
 function formatRolling(w: { min: number; median: number; max: number }): string {
   return `${formatFixed(w.min)} / ${formatFixed(w.median)} / ${formatFixed(w.max)}%`;
 }
 
 function topCategories(
-  maps: Record<string, number>[],
+  map: Record<string, number> | null | undefined,
   limit = 8,
 ): string[] {
-  const totals = new Map<string, number>();
-  for (const map of maps) {
-    for (const [key, weight] of Object.entries(map)) {
-      if (weight <= 0) continue;
-      totals.set(key, (totals.get(key) ?? 0) + weight);
-    }
-  }
-  return [...totals.entries()]
+  return Object.entries(map ?? {})
+    .filter(([, weight]) => weight > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
     .map(([key]) => key);
 }
 
 function mixSeries(
-  baskets: InsightsBasket[],
+  ib: InsightsBasket | undefined,
   labBaskets: Basket[],
   pick: (ib: InsightsBasket) => Record<string, number> | null,
   categories: string[],
 ): MixSeries[] {
-  return baskets.flatMap((ib) => {
-    const map = pick(ib);
-    if (!map) return [];
-    const values: Record<string, number> = {};
-    for (const cat of categories) values[cat] = map[cat] ?? 0;
-    return [
-      {
-        key: seriesKey(ib.id),
-        label: basketName(ib.id, labBaskets),
-        color: basketColor(ib.id, labBaskets),
-        values,
-      },
-    ];
-  });
+  const map = ib ? pick(ib) : null;
+  if (!ib || !map) return [];
+  const values: Record<string, number> = {};
+  for (const cat of categories) values[cat] = map[cat] ?? 0;
+  return [
+    {
+      key: seriesKey(ib.id),
+      label: basketName(ib.id, labBaskets),
+      values,
+    },
+  ];
 }
 
 function scrollToSection(id: string) {
@@ -180,7 +150,6 @@ function scrollToSection(id: string) {
 type RiskRow = {
   id: string;
   name: string;
-  color: string;
   vol: number | null;
   sharpe: number | null;
   sortino: number | null;
@@ -207,7 +176,6 @@ function buildRiskRow(
   return {
     id: result.basketId,
     name: basket?.name ?? result.basketId,
-    color: basket?.color ?? "var(--ink)",
     vol: metrics.vol,
     sharpe: metrics.sharpe,
     sortino: metrics.sortino,
@@ -505,34 +473,28 @@ function InsightsDesk({
       headingRef.current?.focus();
     }
   }, []);
+  const focusedFiling = data?.baskets[0];
   const sectorCats = useMemo(
-    () => (data ? topCategories(data.baskets.map((b) => b.sector)) : []),
-    [data],
+    () => topCategories(focusedFiling?.sector),
+    [focusedFiling],
   );
   const assetCats = useMemo(
-    () => (data ? topCategories(data.baskets.map((b) => b.asset)) : []),
-    [data],
+    () => topCategories(focusedFiling?.asset),
+    [focusedFiling],
   );
   const creditCats = useMemo(
     () =>
-      data
-        ? topCategories(data.baskets.map((b) => b.credit ?? {}))
-        : [],
-    [data],
+      topCategories(focusedFiling?.credit),
+    [focusedFiling],
   );
   const equityCats = useMemo(() => {
     if (!data) return [];
-    const any = data.baskets.some((ib) =>
-      EQUITY_ORDER.some((key) => (ib.equitySplit[key] ?? 0) > 0),
+    const any = EQUITY_ORDER.some(
+      (key) => (focusedFiling?.equitySplit[key] ?? 0) > 0,
     );
     return any ? [...EQUITY_ORDER] : [];
   }, [data]);
 
-  const filingById = useMemo(() => {
-    const map = new Map<string, InsightsBasket>();
-    for (const ib of data?.baskets ?? []) map.set(ib.id, ib);
-    return map;
-  }, [data]);
   const switchable = baskets.filter((b) => b.active);
   const showOverlap = insightsCount >= 2;
 
@@ -624,7 +586,6 @@ function InsightsDesk({
     () => overlapForBasket(focusedId, overlap, overlapHoldings, baskets),
     [focusedId, overlap, overlapHoldings, baskets],
   );
-  const focusedFiling = focusedId ? filingById.get(focusedId) : undefined;
   const growth = runStale ? null : growthFromResult(focusedResult, mode);
   const concentration = concentrationFromHoldings(focusedFiling?.holdings);
   const asset = assetMeters(focusedFiling?.asset);
@@ -733,19 +694,16 @@ function InsightsDesk({
             aria-labelledby={selectedTabId}
             tabIndex={0}
           >
-            {data?.baskets.map((ib) =>
-              ib.filingCoverage ? (
-                <FilingCoverageBlock
-                  key={`coverage-${ib.id}`}
-                  ib={ib}
-                  basket={baskets.find((b) => b.id === ib.id)}
-                  fetching={fetchingFilings}
-                  onRetry={() => retryFilings()}
-                  onUploaded={() => {
-                    void refetchInsights();
-                  }}
-                />
-              ) : null,
+            {focusedFiling?.filingCoverage && (
+              <FilingCoverageBlock
+                ib={focusedFiling}
+                basket={baskets.find((b) => b.id === focusedFiling.id)}
+                fetching={fetchingFilings}
+                onRetry={() => retryFilings()}
+                onUploaded={() => {
+                  void refetchInsights();
+                }}
+              />
             )}
             <InsightSection id="insight-snapshot" title="Snapshot">
               <PortfolioDesk
@@ -762,27 +720,26 @@ function InsightsDesk({
               />
               <SnapshotBlock
                 baskets={baskets}
-                filingById={filingById}
-                riskRows={riskRows}
+                filing={focusedFiling}
+                risk={riskRows[0]}
               />
             </InsightSection>
             {data && (
               <>
                 <InsightSection id="insight-holdings" title="Holdings">
-                  {data.baskets.map((ib) => (
+                  {focusedFiling && (
                     <HoldingsBlock
-                      key={ib.id}
-                      ib={ib}
-                      basket={baskets.find((b) => b.id === ib.id)}
+                      ib={focusedFiling}
+                      basket={baskets.find((b) => b.id === focusedFiling.id)}
                     />
-                  ))}
+                  )}
                 </InsightSection>
                 <InsightSection id="insight-mix" title="Mix">
                   <div className="insight-grid">
                     <MixBlock
                       title="Sector"
                       series={mixSeries(
-                        data.baskets,
+                        focusedFiling,
                         baskets,
                         (ib) => ib.sector,
                         sectorCats,
@@ -793,7 +750,7 @@ function InsightsDesk({
                     <MixBlock
                       title="Asset"
                       series={mixSeries(
-                        data.baskets,
+                        focusedFiling,
                         baskets,
                         (ib) => ib.asset,
                         assetCats,
@@ -804,7 +761,7 @@ function InsightsDesk({
                     <MixBlock
                       title="Credit"
                       series={mixSeries(
-                        data.baskets,
+                        focusedFiling,
                         baskets,
                         (ib) => ib.credit,
                         creditCats,
@@ -813,13 +770,12 @@ function InsightsDesk({
                       rawCategories={creditCats}
                       empty={
                         creditCats.length === 0
-                          ? (data.baskets.find((b) => b.creditNote)?.creditNote ??
-                            "N/A — no debt holdings")
+                          ? (focusedFiling?.creditNote ?? "N/A — no debt holdings")
                           : null
                       }
                     />
                     <EquityMixBlock
-                      dataBaskets={data.baskets}
+                      ib={focusedFiling}
                       labBaskets={baskets}
                       categories={equityCats}
                     />
@@ -829,7 +785,7 @@ function InsightsDesk({
             )}
             {showOverlap && (
               <InsightSection id="insight-overlap" title="Overlap">
-                <OverlapBlock rows={overlapRows} twoBaskets={showOverlap} />
+                <OverlapBlock rows={overlapRows} />
               </InsightSection>
             )}
             {showRisk && (
@@ -857,34 +813,28 @@ function InsightsDesk({
                       {riskRows.map((row) => (
                         <TableRow key={row.id}>
                           <TableCell data-label="Basket">{row.name}</TableCell>
-                          <TableCell className="text-right" data-label="Vol">
-                            {row.vol != null ? formatPct(row.vol) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Sharpe">
+                          <NumericCell label="Vol">{row.vol != null ? formatPct(row.vol) : "—"}</NumericCell>
+                          <NumericCell label="Sharpe">
                             {row.sharpe != null ? formatFixed(row.sharpe) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Sortino">
+                          </NumericCell>
+                          <NumericCell label="Sortino">
                             {row.sortino != null ? formatFixed(row.sortino) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Calmar">
+                          </NumericCell>
+                          <NumericCell label="Calmar">
                             {row.calmar != null ? formatFixed(row.calmar) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Alpha">
-                            {row.alpha != null ? formatPct(row.alpha) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Beta">
-                            {row.beta != null ? formatFixed(row.beta) : "—"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Roll 1Y">
+                          </NumericCell>
+                          <NumericCell label="Alpha">{row.alpha != null ? formatPct(row.alpha) : "—"}</NumericCell>
+                          <NumericCell label="Beta">{row.beta != null ? formatFixed(row.beta) : "—"}</NumericCell>
+                          <NumericCell label="Roll 1Y">
                             {row.rolling1y
                               ? formatRolling(row.rolling1y)
                               : "need 1Y of NAV"}
-                          </TableCell>
-                          <TableCell className="text-right" data-label="Roll 3Y">
+                          </NumericCell>
+                          <NumericCell label="Roll 3Y">
                             {row.rolling3y
                               ? formatRolling(row.rolling3y)
                               : "need 3Y of NAV"}
-                          </TableCell>
+                          </NumericCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -1099,46 +1049,42 @@ function formatTurnover(value: number | null | undefined): string {
   return `${value}×`;
 }
 
+function NumericCell({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <TableCell className="text-right" data-label={label}>
+      {children}
+    </TableCell>
+  );
+}
+
 function SnapshotBlock({
   baskets,
-  filingById,
-  riskRows,
+  filing,
+  risk,
 }: {
   baskets: Basket[];
-  filingById: Map<string, InsightsBasket>;
-  riskRows: RiskRow[];
+  filing: InsightsBasket | undefined;
+  risk: RiskRow | undefined;
 }) {
-  const ids = new Set([
-    ...filingById.keys(),
-    ...riskRows.map((r) => r.id),
-  ]);
-  const riskById = new Map(riskRows.map((r) => [r.id, r]));
-  const rows = [...ids].map((id) => {
-    const filing = filingById.get(id);
-    const risk = riskById.get(id);
-    const aum = filing?.aumCr ?? null;
-    const turnover = filing?.turnover ?? null;
-    return {
-      id,
-      name: basketName(id, baskets),
-      expense: filing
-        ? formatFilingMetric(filing.expenseRatio, filing.expenseIncomplete)
-        : "—",
-      pe: filing
-        ? formatFilingMetric(filing.pe, filing.peIncomplete)
-        : "—",
-      aum: formatAum(aum),
-      turnover: formatTurnover(turnover),
-      vol: risk?.vol,
-      sharpe: risk?.sharpe,
-      sortino: risk?.sortino,
-      calmar: risk?.calmar,
-    };
-  });
-
-  if (!rows.length) {
+  const id = filing?.id ?? risk?.id;
+  if (!id) {
     return <p className="insight-empty">No active baskets to score.</p>;
   }
+  const row = {
+    name: basketName(id, baskets),
+    expense: filing
+      ? formatFilingMetric(filing.expenseRatio, filing.expenseIncomplete)
+      : "—",
+    pe: filing ? formatFilingMetric(filing.pe, filing.peIncomplete) : "—",
+    aum: formatAum(filing?.aumCr ?? null),
+    turnover: formatTurnover(filing?.turnover ?? null),
+  };
 
   return (
     <div className="table-scroll">
@@ -1157,35 +1103,17 @@ function SnapshotBlock({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell data-label="Basket">{row.name}</TableCell>
-              <TableCell className="text-right" data-label="Expense">
-                {row.expense}
-              </TableCell>
-              <TableCell className="text-right" data-label="PE">
-                {row.pe}
-              </TableCell>
-              <TableCell className="text-right" data-label="AUM">
-                {row.aum}
-              </TableCell>
-              <TableCell className="text-right" data-label="Turnover">
-                {row.turnover}
-              </TableCell>
-              <TableCell className="text-right" data-label="Vol">
-                {row.vol != null ? formatPct(row.vol) : "—"}
-              </TableCell>
-              <TableCell className="text-right" data-label="Sharpe">
-                {row.sharpe != null ? formatFixed(row.sharpe) : "—"}
-              </TableCell>
-              <TableCell className="text-right" data-label="Sortino">
-                {row.sortino != null ? formatFixed(row.sortino) : "—"}
-              </TableCell>
-              <TableCell className="text-right" data-label="Calmar">
-                {row.calmar != null ? formatFixed(row.calmar) : "—"}
-              </TableCell>
-            </TableRow>
-          ))}
+          <TableRow>
+            <TableCell data-label="Basket">{row.name}</TableCell>
+            <NumericCell label="Expense">{row.expense}</NumericCell>
+            <NumericCell label="PE">{row.pe}</NumericCell>
+            <NumericCell label="AUM">{row.aum}</NumericCell>
+            <NumericCell label="Turnover">{row.turnover}</NumericCell>
+            <NumericCell label="Vol">{risk?.vol != null ? formatPct(risk.vol) : "—"}</NumericCell>
+            <NumericCell label="Sharpe">{risk?.sharpe != null ? formatFixed(risk.sharpe) : "—"}</NumericCell>
+            <NumericCell label="Sortino">{risk?.sortino != null ? formatFixed(risk.sortino) : "—"}</NumericCell>
+            <NumericCell label="Calmar">{risk?.calmar != null ? formatFixed(risk.calmar) : "—"}</NumericCell>
+          </TableRow>
         </TableBody>
       </Table>
     </div>
@@ -1293,45 +1221,35 @@ function MixBlock({
   return (
     <div className="insight-basket">
       <h4>{title}</h4>
-      <MixCompareChart series={labeled} categories={categories} />
+      <MixStripChart series={labeled} categories={categories} />
     </div>
   );
 }
 
 function EquityMixBlock({
-  dataBaskets,
+  ib,
   labBaskets,
   categories,
 }: {
-  dataBaskets: InsightsBasket[];
+  ib: InsightsBasket | undefined;
   labBaskets: Basket[];
   categories: string[];
 }) {
+  const empty = ib
+    ? equitySplitEmpty(ib, labBaskets.find((b) => b.id === ib.id))
+    : null;
+  const hasEquity =
+    ib && EQUITY_ORDER.some((key) => (ib.equitySplit[key] ?? 0) > 0);
   return (
     <div className="insight-basket">
       <h4>Equity split</h4>
-      {dataBaskets.map((ib) => {
-        const empty = equitySplitEmpty(
-          ib,
-          labBaskets.find((b) => b.id === ib.id),
-        );
-        if (empty) {
-          return (
-            <p key={ib.id} className="insight-empty">
-              {empty}
-            </p>
-          );
-        }
-        return null;
-      })}
-      {categories.length > 0 && (
-        <MixCompareChart
+      {empty ? <p className="insight-empty">{empty}</p> : null}
+      {categories.length > 0 && hasEquity && (
+        <MixStripChart
           series={mixSeries(
-            dataBaskets.filter((ib) =>
-              EQUITY_ORDER.some((key) => (ib.equitySplit[key] ?? 0) > 0),
-            ),
+            ib,
             labBaskets,
-            (ib) => ib.equitySplit,
+            (row) => row.equitySplit,
             categories,
           ).map((s) => ({
             ...s,

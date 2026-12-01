@@ -1,4 +1,4 @@
-from app.ingest.foliyo import FoliyoError, persist_fund_details, rpc_result
+from app.ingest.foliyo import FoliyoError, _mix_rows, persist_fund_details, rpc_result
 
 PAYLOAD = {
     "source": "Foliyo · end-of-day market data",
@@ -94,3 +94,20 @@ def test_persist_writes_holdings_mixes_and_fundamentals(db):
         "SELECT weight_pct FROM mixes WHERE scheme_code='122639' AND kind='credit' AND label='AAA'"
     ).fetchone()
     assert abs(float(credit["weight_pct"]) - 0.21) < 1e-9
+
+
+def test_split_debt_rows_scale_credit_by_the_combined_weight():
+    payload = {
+        "asset_allocation": {
+            "by_asset": [
+                {"name": "Debt - corporate", "weight_pct": 30},
+                {"name": "Debt - government", "weight_pct": 10},
+            ]
+        },
+        "portfolio_stats": {"credit_quality": [{"name": "AAA", "weight_pct": 100}]},
+    }
+
+    rows = _mix_rows("s", "2026-09-30", payload)
+    credit = next(row for row in rows if row["kind"] == "credit")
+
+    assert credit["weight_pct"] == 40

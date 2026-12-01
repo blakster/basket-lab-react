@@ -3,20 +3,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import defaults from "../data/defaults.json";
-import { nextBasketColor, tintTowardWell } from "../lib/theme";
+import { nextBasketColor } from "../lib/theme";
 import { useLab } from "../state/LabContext";
-import { useTheme } from "../state/ThemeContext";
 import type { Basket, LabSettings } from "../types";
 import { AllocationStack } from "./LabCharts";
 
 function newId(): string {
   return crypto.randomUUID();
-}
-
-function fundTint(base: string, index: number, theme: "light" | "dark"): string {
-  const steps = [1, 0.72, 0.5, 0.34, 0.2];
-  const t = steps[index % steps.length] ?? 0.4;
-  return tintTowardWell(base, t, theme);
 }
 
 export function BasketList() {
@@ -29,7 +22,6 @@ export function BasketList() {
     editingId,
     openInsights,
   } = useLab();
-  const { theme } = useTheme();
   const [confirmReset, setConfirmReset] = useState(false);
   const cancelResetRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
@@ -178,11 +170,10 @@ export function BasketList() {
               <div className="basket-card-body">
                 {basket.funds.length > 0 ? (
                   <AllocationStack
-                    segments={basket.funds.map((fund, i) => ({
+                    segments={basket.funds.map((fund) => ({
                       key: fund.schemeCode,
                       label: fund.schemeName,
                       weight: fund.weight,
-                      color: fundTint(basket.color, i, theme),
                     }))}
                   />
                 ) : (

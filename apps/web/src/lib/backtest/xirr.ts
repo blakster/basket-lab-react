@@ -24,22 +24,32 @@ export function calculateXirrSafe(txns: Cashflow[]): number | null {
   );
   const residualTol = 1e-6 * scale;
 
-  const npv = (r: number) =>
-    txns.reduce((sum, t, i) => sum + t.amount / Math.pow(1 + r, years[i]!), 0);
+  const npv = (r: number) => {
+    let sum = 0;
+    for (let i = 0; i < txns.length; i++) {
+      sum += txns[i]!.amount / Math.pow(1 + r, years[i]!);
+    }
+    return sum;
+  };
 
-  const dnpv = (r: number) =>
-    txns.reduce(
-      (sum, t, i) =>
-        sum - (years[i]! * t.amount) / Math.pow(1 + r, years[i]! + 1),
-      0,
-    );
+  const npvAndDerivative = (r: number) => {
+    const base = 1 + r;
+    let f = 0;
+    let df = 0;
+    for (let i = 0; i < txns.length; i++) {
+      const discount = Math.pow(base, years[i]!);
+      const amount = txns[i]!.amount;
+      f += amount / discount;
+      df -= (years[i]! * amount) / (discount * base);
+    }
+    return { f, df };
+  };
 
   // Fast path: Newton-Raphson requiring rate convergence (not just coarse NPV).
   let rate = 0.1;
   let converged = false;
   for (let i = 0; i < 100; i++) {
-    const f = npv(rate);
-    const df = dnpv(rate);
+    const { f, df } = npvAndDerivative(rate);
     if (!Number.isFinite(f) || !Number.isFinite(df) || Math.abs(df) < 1e-15) {
       break;
     }

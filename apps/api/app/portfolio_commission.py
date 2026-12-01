@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import math
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Callable
 
-from app.ingest.foliyo import call_foliyo_tool
+from app.ingest.foliyo import _num, call_foliyo_tool
 from app.ingest.scheme_master import SchemeMaster, SchemeRow, _norm
 from app.portfolio import scheme_code_for_instrument
 
@@ -24,18 +23,6 @@ class ExpenseRatio:
 
 
 ExpenseFetcher = Callable[[str], ExpenseRatio | None]
-
-
-def _number(value: object) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(number):
-        return None
-    return number
 
 
 def _iso_date(value: object) -> str | None:
@@ -58,7 +45,7 @@ def fetch_expense_ratio(scheme_code: str) -> ExpenseRatio | None:
         },
     )
     overview = payload.get("overview") if isinstance(payload.get("overview"), dict) else {}
-    value = _number(overview.get("expense_ratio_pct"))
+    value = _num(overview.get("expense_ratio_pct"))
     if value is None:
         return None
     return ExpenseRatio(
@@ -106,7 +93,7 @@ def _cached_expenses(
         return {}
     expenses = {}
     for row in rows:
-        value = _number(row["expense_ratio"])
+        value = _num(row["expense_ratio"])
         as_of = _iso_date(row["expense_ratio_as_of"])
         if value is None or as_of is None:
             continue
@@ -190,11 +177,8 @@ def commission_check(
 ) -> dict:
     if not isinstance(instrument_ids, list) or len(instrument_ids) > MAX_INSTRUMENT_IDS:
         raise ValueError("instrumentIds must be a list of at most 200 ids.")
-    ids = []
-    for item in instrument_ids:
-        text = str(item or "").strip()
-        if text and text not in ids:
-            ids.append(text)
+    texts = [str(item or "").strip() for item in instrument_ids]
+    ids = list(dict.fromkeys(text for text in texts if text))
     if not ids:
         return {"rows": []}
 

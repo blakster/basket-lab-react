@@ -20,6 +20,7 @@ import { isWeightBalanced } from "../lib/weights";
 import { useLab } from "../state/LabContext";
 import type { BacktestResult, Basket } from "../types";
 import { CashflowCompare } from "./CashflowCompare";
+import { formatPctValue as formatPct } from "./chartFormat";
 import { DrawdownChart, GrowthChart, YearlyRankingChart } from "./LabCharts";
 
 const BEES_ID = "__nifty-bees";
@@ -49,10 +50,6 @@ function isBeesOnly(basket: Basket): boolean {
 
 const DEBOUNCE_MS = 300;
 
-function formatPct(n: number): string {
-  return `${n.toFixed(2)}%`;
-}
-
 function formatAsOf(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
@@ -65,6 +62,22 @@ function formatAsOf(iso: string): string {
 
 // Registry metrics shown under each league card after the bespoke vs-BeES cell.
 const LEAGUE_METRICS: MetricId[] = ["mdd", "vol", "sharpe", "sortino"];
+
+function LeagueMetricRows({ result }: { result: BacktestResult }) {
+  return (
+    <>
+      {LEAGUE_METRICS.map((id) => {
+        const value = METRICS[id].compute(result, {});
+        return (
+          <div key={id} className="league-metric">
+            <dt>{metricLabel(id, result)}</dt>
+            <dd className={metricClass(id, value)}>{metricText(id, value)}</dd>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 function LeadStory({ beesRateById }: { beesRateById: Map<string, number> }) {
   const { results, baskets, settings, analyzing, runAnalysis, setWorkspace } =
@@ -368,17 +381,7 @@ export function BacktestView() {
                     {vs == null ? "—" : formatPct(vs)}
                   </dd>
                 </div>
-                {LEAGUE_METRICS.map((id) => {
-                  const value = METRICS[id].compute(r, {});
-                  return (
-                    <div key={id} className="league-metric">
-                      <dt>{metricLabel(id, r)}</dt>
-                      <dd className={metricClass(id, value)}>
-                        {metricText(id, value)}
-                      </dd>
-                    </div>
-                  );
-                })}
+                <LeagueMetricRows result={r} />
               </dl>
             </li>
           );
@@ -395,17 +398,7 @@ export function BacktestView() {
                 <dt>vs BeES</dt>
                 <dd>—</dd>
               </div>
-              {LEAGUE_METRICS.map((id) => {
-                const value = METRICS[id].compute(beesResult, {});
-                return (
-                  <div key={id} className="league-metric">
-                    <dt>{metricLabel(id)}</dt>
-                    <dd className={metricClass(id, value)}>
-                      {metricText(id, value)}
-                    </dd>
-                  </div>
-                );
-              })}
+              <LeagueMetricRows result={beesResult} />
             </dl>
           </li>
         ) : null}

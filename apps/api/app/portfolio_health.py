@@ -7,6 +7,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from itertools import combinations
 from typing import Any
 
@@ -33,57 +34,44 @@ class SecurityRegistry:
 
     def __init__(self) -> None:
         self._parent: dict[str, str] = {}
+        self._added: set[tuple[str | None, str | None]] = set()
 
     def add(self, isin: str | None, name: str | None) -> None:
-        keys = self._alias_keys(isin, name)
+        cache_key = (isin, name)
+        if cache_key in self._added:
+            return
+        keys = _alias_keys(isin, name)
         if not keys:
             return
-        for key in keys:
-            self._parent.setdefault(key, key)
-        first = keys[0]
-        for key in keys[1:]:
-            self._union(first, key)
+        self._union_keys(keys)
+        self._added.add(cache_key)
 
     def add_all(self, isin: str | None, names: list[str] | tuple[str, ...]) -> None:
-        keys: list[str] = []
-        for name in names:
-            keys.extend(self._alias_keys(isin, name))
-        keys = list(dict.fromkeys(keys))
-        if not keys:
-            return
-        for key in keys:
-            self._parent.setdefault(key, key)
-        for key in keys[1:]:
-            self._union(keys[0], key)
+        keys = list(dict.fromkeys(
+            key for name in names for key in _alias_keys(isin, name)
+        ))
+        self._union_keys(keys)
 
     def key_for(self, isin: str | None, name: str | None) -> str | None:
-        keys = self._alias_keys(isin, name)
+        keys = _alias_keys(isin, name)
         if not keys:
             return None
         if len(keys) > 1:
             self.add(isin, name)
         return self._find(keys[0])
 
-    @staticmethod
-    def _alias_keys(isin: str | None, name: str | None) -> list[str]:
-        keys: list[str] = []
-        if isin:
-            keys.append(f"i:{isin.strip().upper()}")
-        name_key = security_name_key(name)
-        if name_key:
-            keys.append(f"n:{name_key}")
-        return keys
+    def _union_keys(self, keys: tuple[str, ...] | list[str]) -> None:
+        if not keys:
+            return
+        for key in keys[1:]:
+            self._union(keys[0], key)
 
     def _find(self, key: str) -> str:
         self._parent.setdefault(key, key)
-        root = key
-        while self._parent[root] != root:
-            root = self._parent[root]
         while self._parent[key] != key:
-            parent = self._parent[key]
-            self._parent[key] = root
-            key = parent
-        return root
+            self._parent[key] = self._parent[self._parent[key]]
+            key = self._parent[key]
+        return key
 
     def _union(self, left: str, right: str) -> None:
         a = self._find(left)
@@ -93,8 +81,13 @@ class SecurityRegistry:
         self._parent[b] = a
 
 
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+
+@lru_cache(maxsize=4096)
 def security_name_key(name: str | None) -> str:
-    text = re.sub(r"[^a-z0-9]+", " ", (name or "").casefold()).strip()
+    text = _NON_ALNUM_RE.sub(" ", (name or "").casefold()).strip()
     tokens = text.split()
     trailing = {
         "limited",
@@ -116,13 +109,26 @@ def security_name_key(name: str | None) -> str:
     return " ".join(tokens)
 
 
+@lru_cache(maxsize=4096)
+def _alias_keys(isin: str | None, name: str | None) -> tuple[str, ...]:
+    keys: list[str] = []
+    if isin:
+        keys.append(f"i:{isin.strip().upper()}")
+    name_key = security_name_key(name)
+    if name_key:
+        keys.append(f"n:{name_key}")
+    return tuple(keys)
+
+
 def portfolio_health(
     conn: sqlite3.Connection,
     body: object,
     master: SchemeMaster | None,
 ) -> dict[str, Any]:
     positions = _merge_positions(_parse_positions(body))
-    registry = _security_registry(positions)
+    registry = SecurityRegistry()
+    for position in positions:
+        registry.add_all(position.isin, position.name_aliases or (position.name,))
     names: dict[str, str] = {}
     sectors: dict[str, str] = {}
     funds = _fund_positions(conn, positions, registry, names, sectors)
@@ -225,19 +231,12 @@ def _merge_positions(positions: list[HealthPosition]) -> list[HealthPosition]:
     ]
 
 
-def _security_registry(positions: list[HealthPosition]) -> SecurityRegistry:
-    registry = SecurityRegistry()
-    for position in positions:
-        registry.add_all(position.isin, position.name_aliases or (position.name,))
-    return registry
-
-
 def _is_equity_holding(row: sqlite3.Row) -> bool:
     asset = (row["asset_class"] or "").strip().lower()
     if asset:
         return asset == "equity"
     name = (row["instrument_name"] or "").casefold()
-    tokens = set(re.findall(r"[a-z0-9]+", name))
+    tokens = set(_WORD_RE.findall(name))
     word_markers = {"bond", "bonds", "debenture", "debentures", "gilt", "gilts", "gsec", "treps"}
     phrase_markers = (
         "government security",
@@ -248,6 +247,7 @@ def _is_equity_holding(row: sqlite3.Row) -> bool:
         "reverse repo",
         "commercial paper",
         "certificate of deposit",
+        "money market",
     )
     return not (tokens & word_markers or any(marker in name for marker in phrase_markers))
 
@@ -297,14 +297,18 @@ def _fund_positions(
             continue
         rows = []
         if holdings_as_of:
-            rows = conn.execute(
-                """
-                SELECT isin, instrument_name, asset_class, sector, weight_pct
-                FROM holdings
-                WHERE scheme_code = ? AND as_of = ?
-                """,
-                (position.scheme_code, holdings_as_of),
-            ).fetchall()
+            rows = [
+                row
+                for row in conn.execute(
+                    """
+                    SELECT isin, instrument_name, asset_class, sector, weight_pct
+                    FROM holdings
+                    WHERE scheme_code = ? AND as_of = ?
+                    """,
+                    (position.scheme_code, holdings_as_of),
+                ).fetchall()
+                if _is_equity_holding(row)
+            ]
         use_sector_totals = bool(
             mix_as_of and (not holdings_as_of or mix_as_of >= holdings_as_of),
         )
@@ -321,8 +325,7 @@ def _fund_positions(
     # bucketing weights. Otherwise one security can survive under two keys.
     for candidate in candidates:
         for row in candidate["rows"]:
-            if _is_equity_holding(row):
-                registry.add(row["isin"], row["instrument_name"])
+            registry.add(row["isin"], row["instrument_name"])
 
     funds: list[dict[str, Any]] = []
     for candidate in candidates:
@@ -330,8 +333,6 @@ def _fund_positions(
         names: dict[str, str] = {}
         row_sectors: dict[str, str] = {}
         for row in candidate["rows"]:
-            if not _is_equity_holding(row):
-                continue
             key = registry.key_for(row["isin"], row["instrument_name"])
             if key is None:
                 continue
@@ -372,9 +373,9 @@ def _fund_overlaps(funds: list[dict[str, Any]]) -> list[dict[str, Any]]:
             items.append(
                 {
                     "name": left["names"].get(key) or right["names"].get(key) or key,
-                    "weightA": _pct(weight_a),
-                    "weightB": _pct(weight_b),
-                    "minWeight": _pct(min_weight),
+                    "weightA": round(weight_a, 4),
+                    "weightB": round(weight_b, 4),
+                    "minWeight": round(min_weight, 4),
                 }
             )
         if pct <= 0:
@@ -388,8 +389,8 @@ def _fund_overlaps(funds: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "fundAName": pos_a.name,
                 "fundBId": pos_b.instrument_id,
                 "fundBName": pos_b.name,
-                "portfolioPct": _pct(pos_a.portfolio_pct + pos_b.portfolio_pct),
-                "pct": _pct(pct),
+                "portfolioPct": round(pos_a.portfolio_pct + pos_b.portfolio_pct, 4),
+                "pct": round(pct, 4),
                 "holdings": items[:5],
             }
         )
@@ -416,21 +417,18 @@ def _stock_exposures(
         for key, weight in fund["weights"].items():
             acc[key]["fund"] += position.portfolio_pct * weight / 100.0
 
-    rows: list[dict[str, Any]] = []
-    for key, amounts in acc.items():
-        total = amounts["direct"] + amounts["fund"]
-        if total <= 0:
-            continue
-        rows.append(
-            {
-                "key": key,
-                "name": names.get(key) or key,
-                "portfolioPct": _pct(total),
-                "directPct": _pct(amounts["direct"]),
-                "fundPct": _pct(amounts["fund"]),
-                "sector": sectors.get(key),
-            }
-        )
+    rows: list[dict[str, Any]] = [
+        {
+            "key": key,
+            "name": names.get(key) or key,
+            "portfolioPct": round(amounts["direct"] + amounts["fund"], 4),
+            "directPct": round(amounts["direct"], 4),
+            "fundPct": round(amounts["fund"], 4),
+            "sector": sectors.get(key),
+        }
+        for key, amounts in acc.items()
+        if amounts["direct"] + amounts["fund"] > 0
+    ]
     rows.sort(key=lambda row: (-row["portfolioPct"], row["name"]))
     return rows
 
@@ -473,9 +471,9 @@ def _sector_exposures(
     rows = [
         {
             "label": labels[key],
-            "portfolioPct": _pct(amounts["direct"] + amounts["fund"]),
-            "directPct": _pct(amounts["direct"]),
-            "fundPct": _pct(amounts["fund"]),
+            "portfolioPct": round(amounts["direct"] + amounts["fund"], 4),
+            "directPct": round(amounts["direct"], 4),
+            "fundPct": round(amounts["fund"], 4),
         }
         for key, amounts in acc.items()
         if amounts["direct"] + amounts["fund"] > 0
@@ -506,7 +504,7 @@ def _duplicate_categories(
             {
                 "instrumentId": position.instrument_id,
                 "name": position.name,
-                "portfolioPct": _pct(position.portfolio_pct),
+                "portfolioPct": round(position.portfolio_pct, 4),
             }
         )
         group["portfolioPct"] += position.portfolio_pct
@@ -519,7 +517,7 @@ def _duplicate_categories(
         rows.append(
             {
                 "category": group["category"],
-                "portfolioPct": _pct(group["portfolioPct"]),
+                "portfolioPct": round(group["portfolioPct"], 4),
                 "funds": group["funds"],
             }
         )
@@ -583,6 +581,3 @@ def _flags(
         )
     return flags
 
-
-def _pct(value: float) -> float:
-    return round(value, 4)

@@ -3,18 +3,12 @@ export const THEME_STORAGE_KEY = "basket-lab-theme";
 export type Theme = "light" | "dark";
 
 export const PAPER_LIGHT = "#F9F9F8";
-export const PAPER_DEEP_LIGHT = "#F1F0EF";
-export const PAPER_WELL_LIGHT = "#FFFFFF";
 export const INK_LIGHT = "#21201C";
-export const INK_SOFT_LIGHT = "#63635E";
 export const GAIN_LIGHT = "#1E623B";
 export const LOSS_LIGHT = "#B33A2B";
 
 export const PAPER_DARK = "#080807";
-export const PAPER_DEEP_DARK = "#222221";
-export const PAPER_WELL_DARK = "#191918";
 export const INK_DARK = "#EEEEEC";
-export const INK_SOFT_DARK = "#B5B3AD";
 export const GAIN_DARK = "#7DD3A0";
 export const LOSS_DARK = "#E07064";
 
@@ -118,28 +112,6 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   }
 }
 
-export function themePalette(theme: Theme) {
-  return theme === "dark"
-    ? {
-        paper: PAPER_DARK,
-        paperDeep: PAPER_DEEP_DARK,
-        paperWell: PAPER_WELL_DARK,
-        ink: INK_DARK,
-        inkSoft: INK_SOFT_DARK,
-        gain: GAIN_DARK,
-        loss: LOSS_DARK,
-      }
-    : {
-        paper: PAPER_LIGHT,
-        paperDeep: PAPER_DEEP_LIGHT,
-        paperWell: PAPER_WELL_LIGHT,
-        ink: INK_LIGHT,
-        inkSoft: INK_SOFT_LIGHT,
-        gain: GAIN_LIGHT,
-        loss: LOSS_LIGHT,
-      };
-}
-
 export function parseHex(hex: string): [number, number, number] | null {
   const value = hex.trim().replace(/^#/, "");
   if (/^[0-9a-fA-F]{3}$/.test(value)) {
@@ -227,8 +199,12 @@ export function seriesPair(
 }
 
 export function tintTowardWell(base: string, t: number, theme: Theme): string {
-  const palette = themePalette(theme);
-  const lifted = paintOnPaper(base, palette.paper, palette.ink);
+  const dark = theme === "dark";
+  const lifted = paintOnPaper(
+    base,
+    dark ? PAPER_DARK : PAPER_LIGHT,
+    dark ? INK_DARK : INK_LIGHT,
+  );
   return `color-mix(in srgb, ${lifted} ${Math.round(t * 100)}%, var(--paper-well))`;
 }
 

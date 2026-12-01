@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,7 +34,7 @@ class FoliyoPersist:
     source_url: str | None
 
 
-def fetch_fund_details(scheme_code: str, *, client: httpx.Client | None = None) -> dict[str, Any]:
+def fetch_fund_details(scheme_code: str) -> dict[str, Any]:
     return call_foliyo_tool(
         "get_fund_details",
         {
@@ -41,40 +42,30 @@ def fetch_fund_details(scheme_code: str, *, client: httpx.Client | None = None) 
             "sections": _SECTIONS,
             "holdings_limit": 25,
         },
-        client=client,
     )
 
 
-def call_foliyo_tool(
-    name: str,
-    arguments: dict[str, Any],
-    *,
-    client: httpx.Client | None = None,
-) -> dict[str, Any]:
-    http = client or httpx.Client(timeout=30.0)
-    owns = client is None
-    try:
-        res = http.post(
-            FOLIYO_URL,
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {"name": name, "arguments": arguments},
-            },
-            headers={
-                "Accept": "application/json, text/event-stream",
-                "Content-Type": "application/json",
-                "User-Agent": _UA,
-            },
-        )
-        res.raise_for_status()
-        return rpc_result(res.text)
-    except httpx.HTTPError as exc:
-        raise FoliyoError("download-failed", "foliyo request failed") from exc
-    finally:
-        if owns:
-            http.close()
+def call_foliyo_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    with httpx.Client(timeout=30.0) as http:
+        try:
+            res = http.post(
+                FOLIYO_URL,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments},
+                },
+                headers={
+                    "Accept": "application/json, text/event-stream",
+                    "Content-Type": "application/json",
+                    "User-Agent": _UA,
+                },
+            )
+            res.raise_for_status()
+            return rpc_result(res.text)
+        except httpx.HTTPError as exc:
+            raise FoliyoError("download-failed", "foliyo request failed") from exc
 
 
 def rpc_result(body: str) -> dict[str, Any]:
@@ -106,20 +97,22 @@ def persist_fund_details(
     mixes = _mix_rows(scheme_code, as_of, payload)
     if not holdings and not mixes:
         raise FoliyoError("parse-failed", "foliyo details have no holdings")
-    if holdings:
-        load_holdings(conn, holdings)
-    if mixes:
-        load_mixes(conn, mixes)
     overview = payload.get("overview") if isinstance(payload.get("overview"), dict) else {}
     stats = payload.get("portfolio_stats") if isinstance(payload.get("portfolio_stats"), dict) else {}
-    load_fundamentals(
-        conn,
-        as_of,
-        scheme_code,
-        expense_ratio=_num(overview.get("expense_ratio_pct")),
-        pe=_num(stats.get("pe")),
-        aum_cr=_num(overview.get("aum_cr")),
-    )
+    with conn:
+        if holdings:
+            load_holdings(conn, holdings, commit=False)
+        if mixes:
+            load_mixes(conn, mixes, commit=False)
+        load_fundamentals(
+            conn,
+            as_of,
+            scheme_code,
+            commit=False,
+            expense_ratio=_num(overview.get("expense_ratio_pct")),
+            pe=_num(stats.get("pe")),
+            aum_cr=_num(overview.get("aum_cr")),
+        )
     amc = overview.get("fund_house")
     url = payload.get("url")
     return FoliyoPersist(
@@ -134,10 +127,11 @@ def _parse_body(body: str) -> dict[str, Any]:
     if text.startswith("{"):
         data = json.loads(text)
         return data if isinstance(data, dict) else {}
-    chunks: list[str] = []
-    for line in text.splitlines():
-        if line.startswith("data:"):
-            chunks.append(line[5:].lstrip())
+    chunks = [
+        line[5:].lstrip()
+        for line in text.splitlines()
+        if line.startswith("data:")
+    ]
     if not chunks:
         raise FoliyoError("parse-failed", "foliyo returned no fund details")
     data = json.loads("\n".join(chunks))
@@ -148,11 +142,11 @@ def _error_text(result: dict[str, Any]) -> str:
     content = result.get("content")
     if not isinstance(content, list):
         return ""
-    parts: list[str] = []
-    for item in content:
-        if isinstance(item, dict) and item.get("type") == "text":
-            parts.append(str(item.get("text") or ""))
-    return " ".join(parts).strip()
+    return " ".join(
+        str(item.get("text") or "")
+        for item in content
+        if isinstance(item, dict) and item.get("type") == "text"
+    ).strip()
 
 
 def _as_of(payload: dict[str, Any]) -> str | None:
@@ -209,7 +203,7 @@ def _mix_rows(scheme: str, as_of: str, payload: dict[str, Any]) -> list[dict[str
             if mapped:
                 rows.append(mapped)
                 if mapped["label"] == "debt":
-                    debt_pct = mapped["weight_pct"]
+                    debt_pct += float(mapped["weight_pct"])
         market_cap = asset_block.get("market_cap") if isinstance(asset_block, dict) else None
         if isinstance(market_cap, list):
             for item in market_cap:
@@ -227,21 +221,10 @@ def _mix_rows(scheme: str, as_of: str, payload: dict[str, Any]) -> list[dict[str
     credit = stats.get("credit_quality") if isinstance(stats, dict) else None
     if isinstance(credit, list) and debt_pct > 0:
         for item in credit:
-            if not isinstance(item, dict):
-                continue
-            label = _plain_label(item.get("name"))
-            share = _num(item.get("weight_pct"))
-            if not label or share is None:
-                continue
-            rows.append(
-                {
-                    "as_of": as_of,
-                    "scheme_code": scheme,
-                    "kind": "credit",
-                    "label": label,
-                    "weight_pct": debt_pct * share / 100.0,
-                }
-            )
+            mapped = _mix_item(scheme, as_of, "credit", item, _plain_label)
+            if mapped:
+                mapped["weight_pct"] = debt_pct * mapped["weight_pct"] / 100.0
+                rows.append(mapped)
     return rows
 
 
@@ -303,6 +286,6 @@ def _num(value: object) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number != number:
+    if not math.isfinite(number):
         return None
     return number

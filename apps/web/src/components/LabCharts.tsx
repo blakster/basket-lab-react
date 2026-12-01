@@ -2,19 +2,17 @@ import { useMemo } from "react";
 import type { YearlyRank } from "../lib/ranking";
 import { seriesKey, unionDates } from "../lib/series";
 import type { BacktestResult, Basket, TimePoint } from "../types";
-import { type MixSeries } from "./chartFormat";
 import {
   DrawdownLineChart,
   GrowthPathChart,
-  MixStripChart,
 } from "./LabPlots";
-
-export type { MixSeries };
 
 const MAX_POINTS = 120;
 
-function downsample<T>(points: T[], max = MAX_POINTS): T[] {
+export function downsamplePoints<T>(points: T[], max = MAX_POINTS): T[] {
+  if (max < 1) return [];
   if (points.length <= max) return points;
+  if (max === 1) return [points[points.length - 1]!];
   const step = (points.length - 1) / (max - 1);
   const out: T[] = [];
   for (let i = 0; i < max; i++) {
@@ -38,7 +36,7 @@ function chartable(results: BacktestResult[], baskets: Basket[]) {
       byDate,
     };
   });
-  const dates = downsample(unionDates(live));
+  const dates = downsamplePoints(unionDates(live));
   return { keys, dates };
 }
 
@@ -84,7 +82,6 @@ export function GrowthChart({ results, baskets }: LabChartsProps) {
   const leadId = useMemo(() => {
     let best: { id: string; cagr: number } | null = null;
     for (const { result } of keys) {
-      if (result.error === "no-nav") continue;
       if (!best || result.stats.cagr > best.cagr) {
         best = { id: result.basketId, cagr: result.stats.cagr };
       }
@@ -123,13 +120,12 @@ export function DrawdownChart({ results, baskets }: Omit<LabChartsProps, "amount
   );
 
   const worstKey = useMemo(() => {
-    let worst: { key: string; mdd: number } | null = null;
-    for (const { key, result } of keys) {
-      if (!worst || result.stats.mdd < worst.mdd) {
-        worst = { key, mdd: result.stats.mdd };
-      }
+    if (!keys.length) return "";
+    let worst = keys[0]!;
+    for (const row of keys) {
+      if (row.result.stats.mdd < worst.result.stats.mdd) worst = row;
     }
-    return worst?.key;
+    return worst.key;
   }, [keys]);
 
   if (!keys.length || !data.length) {
@@ -213,21 +209,10 @@ export function YearlyRankingChart({ ranking, baskets }: RankingChartProps) {
   );
 }
 
-type MixCompareProps = {
-  series: MixSeries[];
-  categories: string[];
-  unit?: "pct" | "raw";
-};
-
-export function MixCompareChart({ series, categories }: MixCompareProps) {
-  return <MixStripChart series={series} categories={categories} />;
-}
-
 type StackSegment = {
   key: string;
   label: string;
   weight: number;
-  color: string;
 };
 
 export function AllocationStack({ segments }: { segments: StackSegment[] }) {

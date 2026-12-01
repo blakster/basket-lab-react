@@ -1,0 +1,396 @@
+{
+  "cas_import": {
+    "accountsInserted": 2,
+    "duplicates": 0,
+    "importId": "45df79a27b21dc4050237307c927c9ca7d2fb1463dd9b1b369eee95107435559",
+    "imported": 7,
+    "instrumentsInserted": 2,
+    "skipped": 2,
+    "snapshotsWritten": 2,
+    "statementPeriod": {
+      "from": "01-Jan-2024",
+      "to": "31-Mar-2024"
+    },
+    "warnings": []
+  },
+  "commission_check": {
+    "rows": [
+      {
+        "directExpenseRatio": 0.5,
+        "directExpenseRatioAsOf": "2026-07-15",
+        "directSchemeCode": "222639",
+        "directSchemeName": "Alpha Equity Fund Direct Growth",
+        "expenseGapPct": 0.7,
+        "instrumentId": "amfi:122639",
+        "regularExpenseRatio": 1.2,
+        "regularExpenseRatioAsOf": "2026-07-15",
+        "schemeCode": "122639",
+        "schemeName": "Alpha Equity Fund Regular Growth",
+        "status": "ready"
+      }
+    ]
+  },
+  "health": {
+    "ok": true
+  },
+  "ingest": {
+    "files_failed": 0,
+    "files_ok": 1,
+    "month": "2026-07",
+    "notes": null
+  },
+  "ingest_ensure": {
+    "amcs": [
+      "Alpha Mutual Fund"
+    ],
+    "fetched": 1,
+    "filings": [
+      {
+        "amc": "Alpha Mutual Fund",
+        "asOf": "2026-07-31",
+        "attemptedAt": "2026-07-31T12:00:00+00:00",
+        "finishedAt": "2026-07-31T12:00:00+00:00",
+        "reason": null,
+        "requestedMonth": "2026-07",
+        "schemeCode": "999998",
+        "sourceUrl": "https://mcp.foliyo.ai/markets",
+        "state": "fresh"
+      }
+    ],
+    "missing": []
+  },
+  "ingest_upload": {
+    "amc": null,
+    "asOf": "2026-07-31",
+    "attemptedAt": "2026-07-31T12:00:00+00:00",
+    "finishedAt": "2026-07-31T12:00:00+00:00",
+    "reason": "user upload",
+    "requestedMonth": "2026-07",
+    "schemeCode": "999999",
+    "sourceUrl": null,
+    "state": "fresh"
+  },
+  "insights": {
+    "asOf": "2026-07-31",
+    "baskets": [
+      {
+        "asset": {
+          "cash": 2.4,
+          "equity": 13.46
+        },
+        "aumCr": null,
+        "credit": null,
+        "creditNote": "N/A \u2014 no debt holdings",
+        "equitySplit": {
+          "large": 13.46,
+          "mid": 0.0,
+          "small": 0.0,
+          "unclassified": 0.0
+        },
+        "expenseIncomplete": true,
+        "expenseRatio": null,
+        "filingAsOf": "2026-07-31",
+        "filingCoverage": {
+          "covered": 2,
+          "total": 2
+        },
+        "filings": [
+          {
+            "amc": null,
+            "asOf": "2026-07-31",
+            "attemptedAt": "",
+            "finishedAt": null,
+            "reason": null,
+            "requestedMonth": "2026-07",
+            "schemeCode": "122639",
+            "sourceUrl": null,
+            "state": "fresh"
+          },
+          {
+            "amc": null,
+            "asOf": "2026-07-31",
+            "attemptedAt": "",
+            "finishedAt": null,
+            "reason": null,
+            "requestedMonth": "2026-07",
+            "schemeCode": "140084",
+            "sourceUrl": null,
+            "state": "fresh"
+          }
+        ],
+        "fundMetrics": [
+          {
+            "aumCr": null,
+            "schemeCode": "122639",
+            "turnover": null
+          },
+          {
+            "aumCr": null,
+            "schemeCode": "140084",
+            "turnover": null
+          }
+        ],
+        "holdings": [
+          {
+            "isin": "INE002A01018",
+            "name": "Reliance Industries",
+            "weight": 9.14
+          },
+          {
+            "isin": "INE040A01034",
+            "name": "HDFC Bank",
+            "weight": 4.32
+          },
+          {
+            "isin": null,
+            "name": "TREPS",
+            "weight": 2.4
+          }
+        ],
+        "id": "left",
+        "missingSchemes": [],
+        "pe": null,
+        "peIncomplete": true,
+        "sector": {
+          "Energy": 9.14,
+          "Financial": 4.32,
+          "Unclassified": 2.4
+        },
+        "turnover": null
+      },
+      {
+        "asset": {
+          "cash": 2.0,
+          "equity": 12.899999999999999
+        },
+        "aumCr": null,
+        "credit": null,
+        "creditNote": "N/A \u2014 no debt holdings",
+        "equitySplit": {
+          "large": 12.899999999999999,
+          "mid": 0.0,
+          "small": 0.0,
+          "unclassified": 0.0
+        },
+        "expenseIncomplete": true,
+        "expenseRatio": null,
+        "filingAsOf": "2026-07-31",
+        "filingCoverage": {
+          "covered": 2,
+          "total": 2
+        },
+        "filings": [
+          {
+            "amc": null,
+            "asOf": "2026-07-31",
+            "attemptedAt": "",
+            "finishedAt": null,
+            "reason": null,
+            "requestedMonth": "2026-07",
+            "schemeCode": "122639",
+            "sourceUrl": null,
+            "state": "fresh"
+          },
+          {
+            "amc": null,
+            "asOf": "2026-07-31",
+            "attemptedAt": "",
+            "finishedAt": null,
+            "reason": null,
+            "requestedMonth": "2026-07",
+            "schemeCode": "140084",
+            "sourceUrl": null,
+            "state": "fresh"
+          }
+        ],
+        "fundMetrics": [
+          {
+            "aumCr": null,
+            "schemeCode": "122639",
+            "turnover": null
+          },
+          {
+            "aumCr": null,
+            "schemeCode": "140084",
+            "turnover": null
+          }
+        ],
+        "holdings": [
+          {
+            "isin": "INE002A01018",
+            "name": "Reliance Industries",
+            "weight": 9.3
+          },
+          {
+            "isin": "INE040A01034",
+            "name": "HDFC Bank",
+            "weight": 3.6
+          },
+          {
+            "isin": null,
+            "name": "TREPS",
+            "weight": 2.0
+          }
+        ],
+        "id": "right",
+        "missingSchemes": [],
+        "pe": null,
+        "peIncomplete": true,
+        "sector": {
+          "Energy": 9.3,
+          "Financial": 3.6,
+          "Unclassified": 2.0
+        },
+        "turnover": null
+      }
+    ],
+    "overlap": {
+      "left|right": 14.74
+    },
+    "overlapHoldings": {
+      "left|right": [
+        {
+          "isin": "INE002A01018",
+          "minWeight": 9.14,
+          "name": "Reliance Industries",
+          "weightA": 9.14,
+          "weightB": 9.3
+        },
+        {
+          "isin": "INE040A01034",
+          "minWeight": 3.6,
+          "name": "HDFC Bank",
+          "weightA": 4.32,
+          "weightB": 3.6
+        },
+        {
+          "isin": null,
+          "minWeight": 2.0,
+          "name": "TREPS",
+          "weightA": 2.4,
+          "weightB": 2.0
+        }
+      ]
+    }
+  },
+  "manual_transaction_create": {
+    "accountId": "manual:entry",
+    "amount": 300.0,
+    "date": "2026-07-01",
+    "id": "manual:12345678123456781234567812345678",
+    "instrumentId": "amfi:122639",
+    "kind": "buy",
+    "manual": true,
+    "units": 3.0
+  },
+  "manual_transaction_delete": {
+    "deleted": true
+  },
+  "portfolio": {
+    "accounts": [
+      {
+        "id": "zerodha:gold",
+        "label": "Golden account",
+        "provider": "zerodha"
+      }
+    ],
+    "instruments": [
+      {
+        "id": "amfi:122639",
+        "isin": "INF000000101",
+        "kind": "mf",
+        "name": "Alpha Equity Fund Regular Growth",
+        "schemeCode": "122639",
+        "symbol": null
+      },
+      {
+        "id": "isin:INE002A01018",
+        "isin": "INE002A01018",
+        "kind": "stock",
+        "name": "Reliance Industries",
+        "schemeCode": null,
+        "symbol": "RELIANCE"
+      }
+    ],
+    "snapshots": [
+      {
+        "accountId": "zerodha:gold",
+        "date": "2026-07-31",
+        "instrumentId": "amfi:122639",
+        "units": 10.0,
+        "value": 1200.0
+      }
+    ],
+    "transactions": [
+      {
+        "accountId": "zerodha:gold",
+        "amount": 1000.0,
+        "date": "2026-01-10",
+        "id": "tx-gold-1",
+        "instrumentId": "amfi:122639",
+        "kind": "buy",
+        "manual": false,
+        "units": 10.0
+      },
+      {
+        "accountId": "zerodha:gold",
+        "amount": 5000.0,
+        "date": "2026-01-11",
+        "id": "tx-gold-2",
+        "instrumentId": "isin:INE002A01018",
+        "kind": "buy",
+        "manual": false,
+        "units": 2.0
+      }
+    ]
+  },
+  "portfolio_health": {
+    "asOf": "2026-07-31",
+    "coverage": {
+      "directStockTotal": 1,
+      "directStockWithSector": 1,
+      "mfTotal": 1,
+      "mfWithFilings": 1
+    },
+    "duplicateCategories": [],
+    "flags": [],
+    "overlaps": [],
+    "sectorExposures": [
+      {
+        "directPct": 10.0,
+        "fundPct": 3.4,
+        "label": "Energy",
+        "portfolioPct": 13.4
+      },
+      {
+        "directPct": 0.0,
+        "fundPct": 2.88,
+        "label": "Financial",
+        "portfolioPct": 2.88
+      }
+    ],
+    "stockExposures": [
+      {
+        "directPct": 10.0,
+        "fundPct": 3.4,
+        "key": "i:INE002A01018",
+        "name": "Reliance Industries",
+        "portfolioPct": 13.4,
+        "sector": "Energy"
+      },
+      {
+        "directPct": 0.0,
+        "fundPct": 2.88,
+        "key": "i:INE040A01034",
+        "name": "HDFC Bank",
+        "portfolioPct": 2.88,
+        "sector": "Financial"
+      }
+    ],
+    "thresholds": {
+      "overlap": 30.0,
+      "sector": 30.0,
+      "stock": 15.0
+    }
+  }
+}

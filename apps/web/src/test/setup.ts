@@ -27,15 +27,16 @@ function createMemoryStorage(): Storage {
 }
 
 const memoryStorage = createMemoryStorage();
-for (const target of [globalThis, window]) {
+const browserWindow = typeof window === "undefined" ? null : window;
+for (const target of [globalThis, ...(browserWindow ? [browserWindow] : [])]) {
   Object.defineProperty(target, "localStorage", {
     configurable: true,
     value: memoryStorage,
   });
 }
 
-if (!window.matchMedia) {
-  Object.defineProperty(window, "matchMedia", {
+if (browserWindow && !browserWindow.matchMedia) {
+  Object.defineProperty(browserWindow, "matchMedia", {
     configurable: true,
     writable: true,
     value: (query: string) => ({

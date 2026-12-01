@@ -29,3 +29,12 @@ verify/ensure/states/
 verify/search/.tools/
 verify/search/*_TTrace_*
 verify/search/states/
+verify/manual_lock/.tools/
+verify/manual_lock/*_TTrace_*
+verify/manual_lock/states/
+verify/snapshot_replace/.tools/
+verify/snapshot_replace/*_TTrace_*
+verify/snapshot_replace/states/
+verify/navrun/.tools/
+verify/navrun/*_TTrace_*
+verify/navrun/states/

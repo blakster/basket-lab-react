@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navDatesInRange } from "./series";
+import { mergeNavSeries, navDatesInRange } from "./series";
 import type { NavPoint } from "../types";
 
 const SPARSE: NavPoint[] = [
@@ -33,5 +33,25 @@ describe("navDatesInRange", () => {
     expect(
       navDatesInRange(funds, { D: DENSE, S: SPARSE }, "2023-01-01", "2024-01-01"),
     ).toEqual(union);
+  });
+
+  it("merges sorted series with incoming duplicate prints winning", () => {
+    expect(
+      mergeNavSeries(
+        [
+          { date: "2023-01-01", nav: 1 },
+          { date: "2023-01-02", nav: 2 },
+          { date: "2023-01-02", nav: 3 },
+        ],
+        [
+          { date: "2023-01-02", nav: 4 },
+          { date: "2023-01-03", nav: 5 },
+        ],
+      ),
+    ).toEqual([
+      { date: "2023-01-01", nav: 1 },
+      { date: "2023-01-02", nav: 4 },
+      { date: "2023-01-03", nav: 5 },
+    ]);
   });
 });

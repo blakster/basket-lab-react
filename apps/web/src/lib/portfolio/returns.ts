@@ -1,6 +1,7 @@
 import { calculateXirrSafe } from "../backtest/xirr";
 import type { NavPoint } from "../../types";
 import type { PortfolioSnapshot, PortfolioTransaction } from "../api/portfolio";
+import { navPointAtOrBefore } from "../series";
 
 export type Position = {
   instrumentId: string;
@@ -277,19 +278,42 @@ export function portfolioTotals(
   };
 }
 
-// Latest NAV on or before `date` from a sorted series.
-function navAt(points: NavPoint[], date: string): number | null {
-  let lo = 0;
-  let hi = points.length - 1;
-  let ans = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (points[mid].date <= date) {
-      ans = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
+export function sampleIsoDates(
+  sortedDates: string[],
+  maxPoints: number,
+): string[] {
+  if (maxPoints < 1 || sortedDates.length <= maxPoints) {
+    return maxPoints < 1 ? [] : [...sortedDates];
   }
-  return ans >= 0 ? points[ans].nav : null;
+  if (maxPoints === 1) return [sortedDates[sortedDates.length - 1]!];
+  const step = (sortedDates.length - 1) / (maxPoints - 1);
+  const out: string[] = [];
+  for (let index = 0; index < maxPoints; index++) {
+    out.push(sortedDates[Math.round(index * step)]!);
+  }
+  return out;
+}
+
+function sharedNavDates(
+  navByCode: Map<string, NavPoint[]>,
+): string[] | null | undefined {
+  let reference: NavPoint[] | null = null;
+  for (const points of navByCode.values()) {
+    if (points.length === 0) continue;
+    if (!reference) {
+      reference = points;
+      continue;
+    }
+    if (points.length !== reference.length) return null;
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].date !== reference[i]!.date) return null;
+    }
+  }
+  if (!reference) return undefined;
+  for (let i = 1; i < reference.length; i++) {
+    if (reference[i]!.date === reference[i - 1]!.date) return null;
+  }
+  return reference.map((point) => point.date);
 }
 
 export function growthSeries(
@@ -301,22 +325,26 @@ export function growthSeries(
   maxPoints = 120,
 ): { date: string; value: number }[] {
   const units = unitsByInstrument(transactions);
-  const dates = new Set<string>();
-  for (const points of navByCode.values())
-    for (const p of points) dates.add(p.date);
-  let sortedDates = [...dates].sort();
-  if (sortedDates.length === 0) {
-    // No NAV history anywhere: sample the statement's own dates so
-    // snapshot-valued funds still get a flat growth line.
-    for (const t of transactions) dates.add(t.date);
-    for (const s of snapshotValue.values()) dates.add(s.date);
+  const sharedDates = sharedNavDates(navByCode);
+  let sortedDates: string[];
+  if (sharedDates) {
+    sortedDates = sharedDates;
+  } else {
+    const dates = new Set<string>();
+    if (sharedDates === null) {
+      for (const points of navByCode.values())
+        for (const p of points) dates.add(p.date);
+    }
+    if (dates.size === 0) {
+      // No NAV history anywhere: sample the statement's own dates so
+      // snapshot-valued funds still get a flat growth line.
+      for (const t of transactions) dates.add(t.date);
+      for (const s of snapshotValue.values()) dates.add(s.date);
+    }
     sortedDates = [...dates].sort();
     if (sortedDates.length === 0) return [];
   }
-  const stride = Math.max(1, Math.ceil(sortedDates.length / maxPoints));
-  const samples = sortedDates.filter((_, i) => i % stride === 0);
-  if (samples[samples.length - 1] !== sortedDates[sortedDates.length - 1])
-    samples.push(sortedDates[sortedDates.length - 1]);
+  const samples = sampleIsoDates(sortedDates, maxPoints);
 
   // Per instrument: NAV-backed (schemeCode with series) or snapshot fallback.
   const series: {
@@ -357,7 +385,7 @@ export function growthSeries(
       if (idx >= 0) unitsHeld = s.deltas[idx];
       if (unitsHeld <= 0) continue;
       if (s.points) {
-        const nav = navAt(s.points, date);
+        const nav = navPointAtOrBefore(s.points, date)?.nav ?? null;
         if (nav !== null) value += unitsHeld * nav;
       } else if (s.fallback && s.firstTx && date >= s.firstTx) {
         // No NAV series: hold the statement's latest valuation flat.

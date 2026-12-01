@@ -38,6 +38,12 @@ def test_parse_holdings_csv_matches_golden():
     assert rows == golden
 
 
+def test_parse_holdings_csv_skips_blank_rows_like_dictreader():
+    rows = parse_holdings_csv(SAMPLE_CSV + "\n\n2026-07-31,122639,,Cash,cash,,,unclassified,1.0\n")
+    assert len(rows) == 5
+    assert rows[-1]["instrument_name"] == "Cash"
+
+
 def test_load_holdings_inserts_rows(tmp_path):
     conn = init_db(tmp_path / "basket.sqlite")
     rows = parse_holdings_csv(SAMPLE_CSV)

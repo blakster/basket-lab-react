@@ -13,21 +13,79 @@ type TigZigBulk = {
   data?: RawNavRow[];
 };
 
+function sortAscending(points: NavPoint[]): NavPoint[] {
+  let ascending = false;
+  let descending = false;
+  let equal = false;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1]!.date;
+    const curr = points[i]!.date;
+    if (prev < curr) ascending = true;
+    else if (prev > curr) descending = true;
+    else equal = true;
+  }
+  if (ascending && !descending) return points;
+  if (descending && !ascending && !equal) return points.reverse();
+  return points.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function digits(value: string, from: number, to: number): number {
+  let n = 0;
+  for (let i = from; i < to; i++) {
+    const d = value.charCodeAt(i) - 48;
+    if (d < 0 || d > 9) return -1;
+    n = n * 10 + d;
+  }
+  return n;
+}
+
+// Runs once per NAV row, so it parses in place: no regex, split or array.
+function validIsoDate(value: unknown): value is string {
+  if (typeof value !== "string" || value.length !== 10) return false;
+  if (value.charCodeAt(4) !== 45 || value.charCodeAt(7) !== 45) return false;
+  const year = digits(value, 0, 4);
+  const month = digits(value, 5, 7);
+  const day = digits(value, 8, 10);
+  if (year < 0 || month < 1 || month > 12 || day < 1) return false;
+  if (month === 2 && day === 29) {
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  }
+  return day <= MONTH_DAYS[month - 1]!;
+}
+
+function mapRows(
+  rows: RawNavRow[] | undefined,
+  dateOf: (value: unknown) => string | null,
+): NavPoint[] {
+  if (!Array.isArray(rows)) return [];
+  const out: NavPoint[] = [];
+  for (const row of rows) {
+    if (typeof row !== "object" || row === null) continue;
+    const date = dateOf(row.date);
+    const raw = row.nav;
+    const nav =
+      typeof raw === "number"
+        ? raw
+        : typeof raw === "string" && raw.trim() !== ""
+          ? Number(raw)
+          : Number.NaN;
+    if (date && Number.isFinite(nav)) out.push({ date, nav });
+  }
+  return sortAscending(out);
+}
+
 function mapTigZigRows(rows: RawNavRow[] | undefined): NavPoint[] {
-  if (!rows?.length) return [];
-  return rows
-    .map((r) => ({
-      date: r.date,
-      nav: typeof r.nav === "number" ? r.nav : Number(r.nav),
-    }))
-    .filter((p) => p.date && Number.isFinite(p.nav))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return mapRows(rows, (date) => (validIsoDate(date) ? date : null));
 }
 
 /** MFAPI dates are DD-MM-YYYY. */
-function mfapiDateToIso(ddmmyyyy: string): string {
-  const [dd, mm, yyyy] = ddmmyyyy.split("-");
-  return `${yyyy}-${mm}-${dd}`;
+function mfapiDateToIso(ddmmyyyy: unknown): string | null {
+  if (typeof ddmmyyyy !== "string" || ddmmyyyy.length !== 10) return null;
+  if (ddmmyyyy.charCodeAt(2) !== 45 || ddmmyyyy.charCodeAt(5) !== 45) return null;
+  const iso = `${ddmmyyyy.slice(6, 10)}-${ddmmyyyy.slice(3, 5)}-${ddmmyyyy.slice(0, 2)}`;
+  return validIsoDate(iso) ? iso : null;
 }
 
 function mapMfapiRows(
@@ -35,20 +93,9 @@ function mapMfapiRows(
   since: string,
   to: string,
 ): NavPoint[] {
-  if (!rows?.length) return [];
-  return rows
-    .map((r) => ({
-      date: mfapiDateToIso(r.date),
-      nav: typeof r.nav === "number" ? r.nav : Number(r.nav),
-    }))
-    .filter(
-      (p) =>
-        p.date &&
-        Number.isFinite(p.nav) &&
-        p.date >= since &&
-        p.date <= to,
-    )
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return mapRows(rows, mfapiDateToIso).filter(
+    (p) => p.date >= since && p.date <= to,
+  );
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {

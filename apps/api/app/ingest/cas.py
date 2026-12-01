@@ -13,9 +13,6 @@ import casparser
 from casparser.exceptions import IncorrectPasswordError
 from fastapi import HTTPException
 
-from app.portfolio import manual_transaction_duplicate
-
-
 KINDS = {
     "PURCHASE": "buy", "PURCHASE_SIP": "sip", "REDEMPTION": "sell",
     "SWITCH_IN": "switch-in", "SWITCH_IN_MERGER": "switch-in",
@@ -189,9 +186,9 @@ def map_demat_statement(data):
         for demat in data["accounts"]:
             try:
                 balance = Decimal(str(demat.get("balance") or "0"))
-            except InvalidOperation:
-                continue
-            if balance > 0:
+            except InvalidOperation as exc:
+                raise ValueError("Statement balances could not be read; nothing to import.") from exc
+            if not balance.is_finite() or balance > 0:
                 raise ValueError("Statement balances could not be read; nothing to import.")
     return {"accounts": list(accounts.values()), "instruments": list(instruments.values()),
             "transactions": [], "snapshots": list(snapshots.values()),
@@ -207,67 +204,27 @@ _IMPORT_LOCK = threading.Lock()
 
 
 def write_statement(conn, rows, import_id):
+    from app.db import WRITE_LOCK
+
     counts = {}
-    with conn:
-        for table, columns in (("accounts", "id,provider,label"), ("instruments", "id,kind,name,isin,symbol")):
-            inserted = 0
-            for row in rows[table]:
-                cursor = conn.execute(
-                    f'INSERT OR IGNORE INTO {table} ({columns}) VALUES ({",".join("?" for _ in row)})', row
-                )
-                inserted += cursor.rowcount
-                if table == "instruments" and row[4]:
-                    conn.execute("UPDATE instruments SET symbol = ? WHERE id = ?", (row[4], row[0]))
-            counts[f"{table}Inserted"] = inserted
-        inserted = 0
-        for row in rows["transactions"]:
-            _identity, _account, instrument, day, kind, units, amount = row
-            # A transaction already entered by hand is the same cash movement.
-            # The statement supersedes the hand-entered copy: keeping the
-            # statement row preserves folio coverage, dropping the manual row
-            # prevents the units from counting twice.
-            manual = manual_transaction_duplicate(
-                conn, instrument_id=instrument, day=day, kind=kind, units=units, amount=amount
-            )
-            if manual is not None:
-                conn.execute("DELETE FROM transactions WHERE id = ?", (manual["id"],))
-            cursor = conn.execute(
-                "INSERT OR IGNORE INTO transactions "
-                "(id,account_id,instrument_id,date,kind,units,amount,import_id) VALUES (?,?,?,?,?,?,?,?)",
-                (*row, import_id),
-            )
-            inserted += cursor.rowcount
-        if rows.get("replace_snapshots"):
-            # One depository CAS covers every account with that depository,
-            # including folios it no longer lists, so replace all of the
-            # issuer's snapshots. A zero snapshot records the absence: without
-            # it a later older statement could resurrect a redeemed holding.
-            provider = rows["replace_provider"]
-            account_ids = [
-                row[0]
-                for row in conn.execute(
-                    "SELECT DISTINCT account_id FROM snapshots WHERE account_id IN "
-                    "(SELECT id FROM accounts WHERE provider = ?)",
-                    (provider,),
-                )
-            ]
-            if account_ids:
-                marks = ",".join("?" for _ in account_ids)
-                known = conn.execute(
-                    f"SELECT DISTINCT account_id, instrument_id FROM snapshots "
-                    f"WHERE account_id IN ({marks})",
-                    account_ids,
-                ).fetchall()
-                conn.execute(
-                    f"DELETE FROM snapshots WHERE date <= ? AND account_id IN ({marks})",
-                    (rows["snapshot_date"], *account_ids),
-                )
-                current = {(row[1], row[2]) for row in rows["snapshots"]}
-                for account_id, instrument_id in known:
-                    if (account_id, instrument_id) not in current:
-                        rows["snapshots"].append(
-                            (rows["snapshot_date"], account_id, instrument_id, 0.0, 0.0)
-                        )
+    with WRITE_LOCK, conn:
+        counts["accountsInserted"] = _insert_ignore(
+            conn, "accounts", "id,provider,label", rows["accounts"]
+        )
+        counts["instrumentsInserted"] = _insert_ignore(
+            conn, "instruments", "id,kind,name,isin,symbol", rows["instruments"]
+        )
+        conn.executemany(
+            "UPDATE instruments SET symbol = ? WHERE id = ?",
+            [(row[4], row[0]) for row in rows["instruments"] if row[4]],
+        )
+        manual_ids = _manual_statement_matches(conn, rows["transactions"])
+        conn.executemany(
+            "DELETE FROM transactions WHERE id = ?",
+            [(manual_id,) for manual_id in manual_ids],
+        )
+        inserted = _insert_transactions(conn, rows["transactions"], import_id)
+        _replace_snapshots(conn, rows)
         conn.executemany(
             "INSERT INTO snapshots (date,account_id,instrument_id,units,value) VALUES (?,?,?,?,?) "
             "ON CONFLICT(date,account_id,instrument_id) DO UPDATE SET units=excluded.units,value=excluded.value",
@@ -277,6 +234,140 @@ def write_statement(conn, rows, import_id):
             "duplicates": len(rows["transactions"]) - inserted, "skipped": rows["skipped"],
             "snapshotsWritten": len(rows["snapshots"]), "statementPeriod": rows["statement_period"],
             "warnings": rows.get("warnings", [])}
+
+
+def _insert_transactions(conn, rows: list[tuple], import_id: str) -> int:
+    existing: set[str] = set()
+    ids = [row[0] for row in rows]
+    for index in range(0, len(ids), 500):
+        chunk = ids[index:index + 500]
+        marks = ",".join("?" for _ in chunk)
+        existing.update(
+            row["id"]
+            for row in conn.execute(
+                f"SELECT id FROM transactions WHERE id IN ({marks})",
+                chunk,
+            )
+        )
+    missing = [(*row, import_id) for row in rows if row[0] not in existing]
+    return _insert_ignore(
+        conn,
+        "transactions",
+        "id,account_id,instrument_id,date,kind,units,amount,import_id",
+        missing,
+    )
+
+
+def _insert_ignore(conn, table: str, columns: str, rows: list[tuple]) -> int:
+    if not rows:
+        return 0
+    marks = ",".join("?" for _ in rows[0])
+    cursor = conn.executemany(
+        f"INSERT OR IGNORE INTO {table} ({columns}) VALUES ({marks})",
+        rows,
+    )
+    return cursor.rowcount
+
+
+_MANUAL_MATCH_SQL = """
+SELECT tx.id, MIN(tx.rowid)
+FROM cas_manual_inputs input
+LEFT JOIN instruments input_instrument ON input_instrument.id = input.instrument_id
+JOIN transactions tx
+  ON tx.import_id = 'manual'
+ AND (
+   tx.instrument_id = input.instrument_id
+   OR (
+     input_instrument.isin IS NOT NULL
+     AND tx.instrument_id IN (
+       SELECT alias.id FROM instruments alias
+       WHERE alias.isin = input_instrument.isin
+     )
+   )
+ )
+ AND tx.date = input.date
+ AND CASE WHEN tx.kind IN ('buy', 'sip') THEN 'buy' ELSE tx.kind END = input.kind
+ AND ROUND(tx.units, 3) = ROUND(input.units, 3)
+ AND ROUND(tx.amount, 2) = ROUND(input.amount, 2)
+GROUP BY input.seq
+ORDER BY input.seq
+"""
+
+
+def _manual_statement_matches(conn, transactions: list[tuple]) -> list[str]:
+    if not transactions:
+        return []
+    manual_exists = conn.execute(
+        "SELECT 1 FROM transactions WHERE import_id = ? LIMIT 1",
+        ("manual",),
+    ).fetchone()
+    if manual_exists is None:
+        return []
+    conn.execute(
+        """
+        CREATE TEMP TABLE IF NOT EXISTS cas_manual_inputs (
+          seq INTEGER PRIMARY KEY,
+          instrument_id TEXT NOT NULL,
+          date TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          units REAL NOT NULL,
+          amount REAL NOT NULL
+        )
+        """
+    )
+    conn.execute("DELETE FROM cas_manual_inputs")
+    inputs = [
+        (
+            seq,
+            row[2],
+            row[3],
+            "buy" if row[4] in {"buy", "sip"} else row[4],
+            row[5],
+            row[6],
+        )
+        for seq, row in enumerate(transactions)
+    ]
+    conn.executemany(
+        "INSERT INTO cas_manual_inputs (seq, instrument_id, date, kind, units, amount) VALUES (?, ?, ?, ?, ?, ?)",
+        inputs,
+    )
+    matches = conn.execute(_MANUAL_MATCH_SQL).fetchall()
+    conn.execute("DELETE FROM cas_manual_inputs")
+    return [row["id"] for row in matches]
+
+
+def _replace_snapshots(conn, rows) -> None:
+    if not rows.get("replace_snapshots"):
+        return
+    # One depository CAS covers every account with that depository, including
+    # folios it no longer lists, so replace all of the issuer's snapshots.
+    provider = rows["replace_provider"]
+    account_ids = [
+        row[0]
+        for row in conn.execute(
+            "SELECT DISTINCT account_id FROM snapshots WHERE account_id IN "
+            "(SELECT id FROM accounts WHERE provider = ?)",
+            (provider,),
+        )
+    ]
+    if not account_ids:
+        return
+    marks = ",".join("?" for _ in account_ids)
+    known = conn.execute(
+        f"SELECT DISTINCT account_id, instrument_id FROM snapshots "
+        f"WHERE account_id IN ({marks})",
+        account_ids,
+    ).fetchall()
+    conn.execute(
+        f"DELETE FROM snapshots WHERE date <= ? AND account_id IN ({marks})",
+        (rows["snapshot_date"], *account_ids),
+    )
+    current = {(row[1], row[2]) for row in rows["snapshots"]}
+    for account_id, instrument_id in known:
+        if (account_id, instrument_id) not in current:
+            rows["snapshots"].append(
+                (rows["snapshot_date"], account_id, instrument_id, 0.0, 0.0)
+            )
 
 
 def import_cas(conn, content, password):

@@ -21,6 +21,5 @@ export function formatPctValue(n: number): string {
 export type MixSeries = {
   key: string;
   label: string;
-  color: string;
   values: Record<string, number>;
 };

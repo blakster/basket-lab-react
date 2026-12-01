@@ -87,3 +87,63 @@ jobs:
             echo "expected TLC invariant violation (exit 12), got $code"
             exit 1
           fi
+
+  navrun-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: chmod +x verify/navrun/run.sh && verify/navrun/run.sh
+      - name: Replay stale-run regression
+        run: |
+          set +e
+          verify/navrun/run.sh bug
+          code=$?
+          set -e
+          if [ "$code" != "12" ]; then
+            echo "expected TLC invariant violation (exit 12), got $code"
+            exit 1
+          fi
+
+  manual-lock-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: chmod +x verify/manual_lock/run.sh && verify/manual_lock/run.sh
+      - name: Replay missing-lock duplicate write
+        run: |
+          set +e
+          verify/manual_lock/run.sh bug
+          code=$?
+          set -e
+          if [ "$code" != "12" ]; then
+            echo "expected TLC invariant violation (exit 12), got $code"
+            exit 1
+          fi
+
+  snapshot-replace-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: chmod +x verify/snapshot_replace/run.sh && verify/snapshot_replace/run.sh
+      - name: Replay unbounded snapshot delete
+        run: |
+          set +e
+          verify/snapshot_replace/run.sh bug
+          code=$?
+          set -e
+          if [ "$code" != "12" ]; then
+            echo "expected TLC invariant violation (exit 12), got $code"
+            exit 1
+          fi

@@ -9,6 +9,33 @@ function breakdown(directPct: number, fundPct: number): string {
   return `${pct(directPct)} direct + ${pct(fundPct)} via funds`;
 }
 
+type HealthRow = {
+  key: string;
+  title: string;
+  value: string;
+  sub: string;
+};
+
+function HealthBlock({ title, rows }: { title: string; rows: HealthRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <section className="health-block" aria-label={title}>
+      <h4>{title}</h4>
+      <ul className="health-row-list">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <div className="health-row-main">
+              <span>{row.title}</span>
+              <strong>{row.value}</strong>
+            </div>
+            <span className="health-row-sub">{row.sub}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PortfolioHealth({
   health,
   loading,
@@ -20,10 +47,30 @@ export function PortfolioHealth({
   error: boolean;
   refreshing: boolean;
 }) {
-  const overlaps = health?.overlaps.slice(0, 3) ?? [];
-  const stocks = health?.stockExposures.slice(0, 4) ?? [];
-  const sectors = health?.sectorExposures.slice(0, 4) ?? [];
-  const categories = health?.duplicateCategories.slice(0, 3) ?? [];
+  const overlaps = (health?.overlaps.slice(0, 3) ?? []).map((row) => ({
+    key: `${row.fundAId}-${row.fundBId}`,
+    title: `${row.fundAName} × ${row.fundBName}`,
+    value: pct(row.pct),
+    sub: `Shared: ${row.holdings.map((holding) => holding.name).join(", ")}`,
+  }));
+  const stocks = (health?.stockExposures.slice(0, 4) ?? []).map((row) => ({
+    key: row.key,
+    title: row.name,
+    value: pct(row.portfolioPct),
+    sub: breakdown(row.directPct, row.fundPct),
+  }));
+  const sectors = (health?.sectorExposures.slice(0, 4) ?? []).map((row) => ({
+    key: row.label,
+    title: row.label,
+    value: pct(row.portfolioPct),
+    sub: breakdown(row.directPct, row.fundPct),
+  }));
+  const categories = (health?.duplicateCategories.slice(0, 3) ?? []).map((row) => ({
+    key: row.category,
+    title: row.category,
+    value: pct(row.portfolioPct),
+    sub: row.funds.map((fund) => fund.name).join(" · "),
+  }));
   const hasDetails = Boolean(
     overlaps.length || stocks.length || sectors.length || categories.length,
   );
@@ -75,83 +122,10 @@ export function PortfolioHealth({
 
           {hasDetails && (
             <div className="health-grid">
-              {overlaps.length > 0 && (
-                <section className="health-block" aria-label="Fund overlap">
-                  <h4>Fund overlap</h4>
-                  <ul className="health-row-list">
-                    {overlaps.map((row) => (
-                      <li key={`${row.fundAId}-${row.fundBId}`}>
-                        <div className="health-row-main">
-                          <span>
-                            {row.fundAName} × {row.fundBName}
-                          </span>
-                          <strong>{pct(row.pct)}</strong>
-                        </div>
-                        <span className="health-row-sub">
-                          Shared: {row.holdings.map((holding) => holding.name).join(", ")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {stocks.length > 0 && (
-                <section className="health-block" aria-label="Stock concentration">
-                  <h4>Stock concentration</h4>
-                  <ul className="health-row-list">
-                    {stocks.map((row) => (
-                      <li key={row.key}>
-                        <div className="health-row-main">
-                          <span>{row.name}</span>
-                          <strong>{pct(row.portfolioPct)}</strong>
-                        </div>
-                        <span className="health-row-sub">
-                          {breakdown(row.directPct, row.fundPct)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {sectors.length > 0 && (
-                <section className="health-block" aria-label="Sector concentration">
-                  <h4>Sector concentration</h4>
-                  <ul className="health-row-list">
-                    {sectors.map((row) => (
-                      <li key={row.label}>
-                        <div className="health-row-main">
-                          <span>{row.label}</span>
-                          <strong>{pct(row.portfolioPct)}</strong>
-                        </div>
-                        <span className="health-row-sub">
-                          {breakdown(row.directPct, row.fundPct)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {categories.length > 0 && (
-                <section className="health-block" aria-label="Duplicate categories">
-                  <h4>Duplicate categories</h4>
-                  <ul className="health-row-list">
-                    {categories.map((row) => (
-                      <li key={row.category}>
-                        <div className="health-row-main">
-                          <span>{row.category}</span>
-                          <strong>{pct(row.portfolioPct)}</strong>
-                        </div>
-                        <span className="health-row-sub">
-                          {row.funds.map((fund) => fund.name).join(" · ")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              <HealthBlock title="Fund overlap" rows={overlaps} />
+              <HealthBlock title="Stock concentration" rows={stocks} />
+              <HealthBlock title="Sector concentration" rows={sectors} />
+              <HealthBlock title="Duplicate categories" rows={categories} />
             </div>
           )}
 

@@ -3,10 +3,12 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from app.filing_status import FilingStatus, filing_statuses
+from app.filing_status import FilingStatus, filing_statuses, serialize_filing_status
+from app.ingest.ensure import scheme_codes_from_body
 
 CREDIT_NOTE_NO_DEBT = "N/A — no debt holdings"
 EQUITY_BUCKETS = ("large", "mid", "small", "unclassified")
@@ -21,24 +23,18 @@ def compute_insights(
     as_of = _latest_as_of(conn)
     out_baskets: list[dict[str, Any]] = []
     filing_weights: list[tuple[str, dict[str, float], dict[str, str]]] = []
+    codes = scheme_codes_from_body(body)
 
     if filings_by_code is None:
-        codes: list[str] = []
-        seen: set[str] = set()
-        for raw in body.get("baskets") or []:
-            for fund in raw.get("funds") or []:
-                code = str(fund.get("schemeCode") or "").strip()
-                if code and code not in seen:
-                    seen.add(code)
-                    codes.append(code)
         month = datetime.now(timezone.utc).strftime("%Y-%m")
         filings_by_code = filing_statuses(conn, codes, month)
+    filing_data = _load_filing_data(conn, codes)
 
     for raw in body.get("baskets") or []:
         basket_id = str(raw.get("id", ""))
         funds = raw.get("funds") or []
-        rolled, isin_weights, isin_names, has_filing = _roll_basket(conn, funds)
-        coverage = _filing_coverage(funds, filings_by_code)
+        rolled, isin_weights, isin_names, has_filing = _roll_basket(funds, filing_data)
+        coverage = _filing_coverage(funds, filings_by_code, filing_data.as_of)
         out_baskets.append({"id": basket_id, **rolled, **coverage})
         if has_filing:
             filing_weights.append((basket_id, isin_weights, isin_names))
@@ -83,9 +79,11 @@ def compute_insights(
         "overlapHoldings": overlap_holdings,
     }
 
+
 def _filing_coverage(
     funds: list[dict[str, Any]],
     filings_by_code: dict[str, FilingStatus],
+    loaded_dates: dict[str, str],
 ) -> dict[str, Any]:
     filings: list[dict[str, object]] = []
     covered = 0
@@ -108,7 +106,7 @@ def _filing_coverage(
                 }
             )
             continue
-        filings.append(_serialize_status(status))
+        filings.append(serialize_filing_status(status))
         if status.state in _COVERED_STATES and status.as_of:
             covered += 1
             if latest_as_of is None or status.as_of > latest_as_of:
@@ -116,46 +114,115 @@ def _filing_coverage(
     return {
         "filings": filings,
         "filingCoverage": {"covered": covered, "total": len(funds)},
-        "filingAsOf": latest_as_of,
+        "filingAsOf": _loaded_as_of(funds, loaded_dates) or latest_as_of,
     }
 
 
-def _serialize_status(status: FilingStatus) -> dict[str, object]:
-    return {
-        "schemeCode": status.scheme_code,
-        "state": status.state,
-        "requestedMonth": status.requested_month,
-        "attemptedAt": status.attempted_at,
-        "finishedAt": status.finished_at,
-        "asOf": status.as_of,
-        "amc": status.amc,
-        "sourceUrl": status.source_url,
-        "reason": status.reason,
-    }
+def _loaded_as_of(funds: list[dict[str, Any]], loaded_dates: dict[str, str]) -> str | None:
+    loaded = None
+    for fund in funds:
+        date = loaded_dates.get(str(fund.get("schemeCode") or "").strip())
+        if date and (loaded is None or date > loaded):
+            loaded = date
+    return loaded
 
 
 def _latest_as_of(conn: sqlite3.Connection) -> str | None:
     row = conn.execute(
-        "SELECT MAX(as_of) FROM (SELECT MAX(as_of) AS as_of FROM holdings UNION ALL SELECT MAX(as_of) AS as_of FROM mixes)"
+        "SELECT COALESCE((SELECT MAX(as_of) FROM holdings), (SELECT MAX(as_of) FROM mixes))"
     ).fetchone()
     return row[0] if row is not None else None
 
 
-def _scheme_as_of(conn: sqlite3.Connection, scheme: str) -> str | None:
-    row = conn.execute(
-        "SELECT MAX(as_of) FROM holdings WHERE scheme_code = ?", (scheme,)
-    ).fetchone()
-    if row is not None and row[0]:
-        return row[0]
-    mix = conn.execute(
-        "SELECT MAX(as_of) FROM mixes WHERE scheme_code = ?", (scheme,)
-    ).fetchone()
-    return mix[0] if mix is not None else None
+@dataclass(frozen=True)
+class _FilingData:
+    as_of: dict[str, str]
+    holdings: dict[str, list[sqlite3.Row]]
+    mixes: dict[tuple[str, str], dict[str, float]]
+    fundamentals: dict[str, sqlite3.Row]
+
+
+def _load_filing_data(conn: sqlite3.Connection, schemes: list[str]) -> _FilingData:
+    unique = list(dict.fromkeys(schemes))
+    if not unique:
+        return _FilingData({}, {}, {}, {})
+    holding_dates = _latest_dates(conn, "holdings", unique)
+    mix_dates = _latest_dates(conn, "mixes", unique)
+    fundamental_dates = _latest_dates(conn, "fundamentals", unique)
+    as_of = {}
+    for scheme in unique:
+        date = holding_dates.get(scheme) or mix_dates.get(scheme)
+        if date:
+            as_of[scheme] = date
+    holdings = _load_rows(conn, holding_dates, """
+        SELECT isin, instrument_name, asset_class, sector, rating,
+               market_cap_bucket, weight_pct, scheme_code
+        FROM holdings
+    """)
+    mix_rows = _load_rows(conn, mix_dates, """
+        SELECT label, weight_pct, scheme_code, kind
+        FROM mixes
+    """)
+    fundamental_rows = _load_rows(conn, fundamental_dates, """
+        SELECT expense_ratio, pe, aum_cr, turnover, scheme_code
+        FROM fundamentals
+    """)
+    mixes: dict[tuple[str, str], dict[str, float]] = {}
+    for row in mix_rows:
+        key = (row["scheme_code"], row["kind"])
+        mixes.setdefault(key, {})[row["label"]] = float(row["weight_pct"])
+    fundamentals = {row["scheme_code"]: row for row in fundamental_rows}
+    return _FilingData(as_of, _rows_by_scheme(holdings), mixes, fundamentals)
+
+
+def _latest_dates(conn: sqlite3.Connection, table: str, schemes: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for chunk in _chunks(schemes):
+        values = ",".join("(?)" for _ in chunk)
+        rows = conn.execute(
+            f"WITH wanted(scheme_code) AS (VALUES {values}) "
+            f"SELECT w.scheme_code, "
+            f"(SELECT MAX(as_of) FROM {table} WHERE scheme_code = w.scheme_code) AS as_of "
+            f"FROM wanted w",
+            chunk,
+        ).fetchall()
+        out.update({row["scheme_code"]: row["as_of"] for row in rows if row["as_of"] is not None})
+    return out
+
+
+def _load_rows(
+    conn: sqlite3.Connection,
+    dates: dict[str, str],
+    select_sql: str,
+) -> list[sqlite3.Row]:
+    rows: list[sqlite3.Row] = []
+    by_date: dict[str, list[str]] = defaultdict(list)
+    for scheme, as_of in dates.items():
+        by_date[as_of].append(scheme)
+    for as_of, as_of_schemes in by_date.items():
+        for chunk in _chunks(as_of_schemes):
+            marks = ",".join("?" for _ in chunk)
+            rows.extend(conn.execute(
+                f"{select_sql} WHERE as_of = ? AND scheme_code IN ({marks})",
+                (as_of, *chunk),
+            ).fetchall())
+    return rows
+
+
+def _rows_by_scheme(rows: list[sqlite3.Row]) -> dict[str, list[sqlite3.Row]]:
+    out: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        out[row["scheme_code"]].append(row)
+    return dict(out)
+
+
+def _chunks(values: list[str], size: int = 500) -> list[list[str]]:
+    return [values[index:index + size] for index in range(0, len(values), size)]
 
 
 def _roll_basket(
-    conn: sqlite3.Connection,
     funds: list[dict[str, Any]],
+    filing_data: _FilingData,
 ) -> tuple[dict[str, Any], dict[str, float], dict[str, str], bool]:
     missing: list[str] = []
     lines: list[dict[str, Any]] = []
@@ -172,12 +239,11 @@ def _roll_basket(
     for fund in funds:
         scheme = str(fund.get("schemeCode") or "")
         fund_w = float(fund.get("weight") or 0)
-        scheme_as_of = _scheme_as_of(conn, scheme) if scheme else None
-        rows = _holdings_for(conn, scheme, scheme_as_of)
-        mix_sector = _mixes_for(conn, scheme, scheme_as_of, "sector")
-        mix_asset = _mixes_for(conn, scheme, scheme_as_of, "asset")
-        mix_mcap = _mixes_for(conn, scheme, scheme_as_of, "mcap")
-        mix_credit = _mixes_for(conn, scheme, scheme_as_of, "credit")
+        rows = filing_data.holdings.get(scheme, [])
+        mix_sector = filing_data.mixes.get((scheme, "sector"), {})
+        mix_asset = filing_data.mixes.get((scheme, "asset"), {})
+        mix_mcap = filing_data.mixes.get((scheme, "mcap"), {})
+        mix_credit = filing_data.mixes.get((scheme, "credit"), {})
         aum_val: float | None = None
         turn_val: float | None = None
         if not rows and not mix_sector and not mix_asset:
@@ -188,9 +254,8 @@ def _roll_basket(
                 )
             continue
         scale = fund_w / 100.0
-        fund_lines: list[dict[str, Any]] = []
-        for row in rows:
-            line = {
+        fund_lines: list[dict[str, Any]] = [
+            {
                 "isin": row["isin"],
                 "name": row["instrument_name"],
                 "asset_class": row["asset_class"],
@@ -199,36 +264,33 @@ def _roll_basket(
                 "market_cap_bucket": row["market_cap_bucket"],
                 "weight": scale * float(row["weight_pct"]),
             }
-            lines.append(line)
-            fund_lines.append(line)
+            for row in rows
+        ]
+        lines.extend(fund_lines)
         _blend_mix(sector_acc, mix_sector, scale, fund_lines, "sector", "Unclassified")
         _blend_mix(asset_acc, mix_asset, scale, fund_lines, "asset_class", "Unclassified")
         if mix_mcap:
             for bucket in EQUITY_BUCKETS:
                 equity_acc[bucket] += scale * mix_mcap.get(bucket, 0.0)
         else:
-            for line in fund_lines:
-                if line["asset_class"] != "equity":
-                    continue
-                bucket = (line["market_cap_bucket"] or "unclassified").lower()
-                if bucket not in equity_acc:
-                    bucket = "unclassified"
-                equity_acc[bucket] += line["weight"]
+            _add_equity_weights(equity_acc, fund_lines)
         if mix_credit:
             for label, weight in mix_credit.items():
                 credit_acc[label] += scale * weight
-        funda = _fundamentals_for(conn, scheme, scheme_as_of)
+        funda = filing_data.fundamentals.get(scheme)
         if funda is not None:
-            if funda["pe"] is not None:
-                pe_pairs.append((fund_w, float(funda["pe"])))
-            if funda["expense_ratio"] is not None:
-                exp_pairs.append((fund_w, float(funda["expense_ratio"])))
-            if funda["aum_cr"] is not None:
-                aum_val = float(funda["aum_cr"])
-                aum_pairs.append((fund_w, aum_val))
-            if funda["turnover"] is not None:
-                turn_val = float(funda["turnover"])
-                turn_pairs.append((fund_w, turn_val))
+            values: dict[str, float] = {}
+            for key, pairs in (
+                ("pe", pe_pairs),
+                ("expense_ratio", exp_pairs),
+                ("aum_cr", aum_pairs),
+                ("turnover", turn_pairs),
+            ):
+                if funda[key] is not None:
+                    values[key] = float(funda[key])
+                    pairs.append((fund_w, values[key]))
+            aum_val = values.get("aum_cr")
+            turn_val = values.get("turnover")
         if scheme:
             fund_metrics.append(
                 {"schemeCode": scheme, "aumCr": aum_val, "turnover": turn_val}
@@ -254,8 +316,7 @@ def _roll_basket(
         if not key:
             continue
         isin_weights[key] += line["weight"]
-        if key not in isin_names:
-            isin_names[key] = line["name"] or ""
+        isin_names.setdefault(key, line["name"] or "")
 
     payload = {
         "missingSchemes": missing,
@@ -274,37 +335,6 @@ def _roll_basket(
         "fundMetrics": fund_metrics,
     }
     return payload, dict(isin_weights), isin_names, bool(lines)
-
-
-def _holdings_for(
-    conn: sqlite3.Connection, scheme: str, as_of: str | None
-) -> list[sqlite3.Row]:
-    if not scheme or not as_of:
-        return []
-    return conn.execute(
-        """
-        SELECT isin, instrument_name, asset_class, sector, rating,
-               market_cap_bucket, weight_pct
-        FROM holdings
-        WHERE scheme_code = ? AND as_of = ?
-        """,
-        (scheme, as_of),
-    ).fetchall()
-
-
-def _mixes_for(
-    conn: sqlite3.Connection, scheme: str, as_of: str | None, kind: str
-) -> dict[str, float]:
-    if not scheme or not as_of:
-        return {}
-    rows = conn.execute(
-        """
-        SELECT label, weight_pct FROM mixes
-        WHERE scheme_code = ? AND as_of = ? AND kind = ?
-        """,
-        (scheme, as_of, kind),
-    ).fetchall()
-    return {row["label"]: float(row["weight_pct"]) for row in rows}
 
 
 def _blend_mix(
@@ -330,20 +360,6 @@ def _overlap_id(isin: str | None, name: str | None) -> str | None:
     return f"n:{label}" if label else None
 
 
-def _fundamentals_for(
-    conn: sqlite3.Connection, scheme: str, as_of: str | None
-) -> sqlite3.Row | None:
-    if not scheme or not as_of:
-        return None
-    return conn.execute(
-        """
-        SELECT expense_ratio, pe, aum_cr, turnover FROM fundamentals
-        WHERE scheme_code = ? AND as_of = ?
-        """,
-        (scheme, as_of),
-    ).fetchone()
-
-
 def _top_holdings(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     merged: dict[tuple[str, str], dict[str, Any]] = {}
     for line in lines:
@@ -353,8 +369,7 @@ def _top_holdings(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if key not in merged:
             merged[key] = {"isin": isin, "name": name, "weight": 0.0}
         merged[key]["weight"] += line["weight"]
-    ranked = sorted(merged.values(), key=lambda h: (-h["weight"], h["name"] or ""))
-    return ranked
+    return sorted(merged.values(), key=lambda h: (-h["weight"], h["name"] or ""))
 
 
 def _sum_by(
@@ -395,8 +410,7 @@ def _rating_bucket(rating: str | None) -> str:
     return "Unrated"
 
 
-def _equity_split(lines: list[dict[str, Any]]) -> dict[str, float]:
-    out = {bucket: 0.0 for bucket in EQUITY_BUCKETS}
+def _add_equity_weights(out: dict[str, float], lines: list[dict[str, Any]]) -> None:
     for line in lines:
         if line["asset_class"] != "equity":
             continue
@@ -404,6 +418,11 @@ def _equity_split(lines: list[dict[str, Any]]) -> dict[str, float]:
         if bucket not in out:
             bucket = "unclassified"
         out[bucket] += line["weight"]
+
+
+def _equity_split(lines: list[dict[str, Any]]) -> dict[str, float]:
+    out = {bucket: 0.0 for bucket in EQUITY_BUCKETS}
+    _add_equity_weights(out, lines)
     return out
 
 

@@ -143,3 +143,7 @@ export function clearAfterSelect(run: SearchRun): SearchRun {
 export function moveActive(run: SearchRun, index: number): SearchRun {
   return { ...run, activeIndex: index };
 }
+export function stepActiveIndex(index: number, delta: number, count: number): number {
+  if (index < 0) return delta > 0 ? 0 : count - 1;
+  return (index + delta + count) % count;
+}

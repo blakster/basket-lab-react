@@ -1,0 +1,16 @@
+[
+  {
+    "instrument_name": "Reliance Industries",
+    "isin": "INE002A01018",
+    "scheme_name": "Alpha Equity Fund",
+    "sector": "Energy",
+    "weight_pct": 8.5
+  },
+  {
+    "instrument_name": "HDFC Bank",
+    "isin": "INE040A01034",
+    "scheme_name": "Alpha Equity Fund",
+    "sector": "Financial",
+    "weight_pct": 7.25
+  }
+]

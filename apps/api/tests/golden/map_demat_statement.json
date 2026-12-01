@@ -1,0 +1,36 @@
+{
+  "accounts": [
+    [
+      "cdsl:demat:1200000012345678",
+      "cdsl",
+      "Golden Demat"
+    ]
+  ],
+  "instruments": [
+    [
+      "isin:INE002A01018",
+      "stock",
+      "Reliance Industries Equity",
+      "INE002A01018",
+      "RELIANCE"
+    ]
+  ],
+  "replace_provider": "cdsl",
+  "replace_snapshots": true,
+  "skipped": 0,
+  "snapshot_date": "2026-07-31",
+  "snapshots": [
+    [
+      "2026-07-31",
+      "cdsl:demat:1200000012345678",
+      "isin:INE002A01018",
+      2.0,
+      5000.0
+    ]
+  ],
+  "statement_period": {
+    "from": "01-Jul-2026",
+    "to": "31-Jul-2026"
+  },
+  "transactions": []
+}

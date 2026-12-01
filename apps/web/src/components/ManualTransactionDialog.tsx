@@ -34,6 +34,7 @@ import {
   searchListOpen,
   searchPhase,
   searchStale,
+  stepActiveIndex,
   typeQuery,
   type SearchRun,
 } from "../state/searchRun";
@@ -232,13 +233,9 @@ export function ManualTransactionDialog({ open, onOpenChange }: Props) {
                     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                       event.preventDefault();
                       const delta = event.key === "ArrowDown" ? 1 : -1;
-                      const next =
-                        activeIndex < 0
-                          ? delta > 0
-                            ? 0
-                            : hits.length - 1
-                          : (activeIndex + delta + hits.length) % hits.length;
-                      setSearchRun((prev) => moveActive(prev, next));
+                      setSearchRun((prev) =>
+                        moveActive(prev, stepActiveIndex(activeIndex, delta, hits.length)),
+                      );
                     } else if (event.key === "Enter" && !stale) {
                       const chosen = hits[activeIndex] ?? hits[0];
                       if (chosen) {

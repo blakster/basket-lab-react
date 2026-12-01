@@ -35,8 +35,6 @@ button {
 
 button[data-slot="button"][data-variant="default"] {
   background: var(--primary-bg);
-  color: var(--primary-fg);
-  box-shadow: var(--shadow-primary);
 }
 
 button[data-slot="button"][data-variant="outline"],
@@ -47,16 +45,8 @@ button[data-slot="button"][data-variant="secondary"] {
   box-shadow: var(--shadow-button);
 }
 
-button[data-slot="button"][data-variant="destructive"] {
-  background: var(--red-9);
-  color: var(--red-contrast);
-  box-shadow: var(--shadow-destructive);
-}
-
 button[data-slot="button"][data-variant="ghost"] {
   background: transparent;
-  color: var(--ink-11);
-  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -276,13 +266,8 @@ button:disabled {
 
 .app-header-meta button.theme-toggle {
   min-height: var(--control-h-compact);
-  height: var(--control-h-compact);
-  width: var(--control-h-compact);
   padding: 0;
-  border-radius: var(--radius-control);
   background: var(--control-bg);
-  color: var(--ink-11);
-  box-shadow: var(--shadow-button);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -294,8 +279,6 @@ button:disabled {
 
 .app-header-meta button.theme-toggle[aria-pressed="true"] {
   background: var(--control-bg);
-  color: var(--ink-12);
-  box-shadow: var(--shadow-button);
 }
 
 @media (pointer: coarse) {
@@ -318,41 +301,12 @@ button:disabled {
 }
 
 .status-plate {
-  height: 24px;
   padding: 0 9px;
-  border-radius: 999px;
-  font-size: var(--text-meta);
-  line-height: 24px;
   letter-spacing: 0.01em;
   background: var(--green-3);
-  color: var(--green-11);
-  box-shadow: var(--shadow-badge);
   max-width: 13rem;
-  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.status-plate[data-kind="no-nav"],
-.status-plate[data-kind="search-down"],
-.status-plate[data-kind="bad-range"] {
-  background: var(--red-3);
-  color: var(--red-11);
-  box-shadow: var(--shadow-badge);
-}
-
-.status-plate[data-kind="cached-nav"],
-.status-plate[data-kind="insights-down"] {
-  background: var(--amber-3);
-  color: var(--amber-11);
-  box-shadow: var(--shadow-badge);
-}
-
-.status-plate[data-kind="idle"],
-.status-plate[data-kind="search-busy"] {
-  background: var(--control-bg);
-  color: var(--ink-11);
-  box-shadow: var(--shadow-button);
 }
 
 /* Compare controls bar: raised card holding segmented mode, amount well, and segmented period */
@@ -381,7 +335,6 @@ button:disabled {
   font-weight: var(--font-weight-ui);
   font-size: var(--text-field);
   line-height: var(--leading-body);
-  letter-spacing: 0;
   transition: background-color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
@@ -391,25 +344,15 @@ button:disabled {
 }
 
 .rupee-sign {
-  color: var(--ink-10);
   font-family: var(--sans);
-  font-weight: var(--font-weight-ui);
-  font-size: var(--text-body);
 }
 
 .field.field-amount input.amount-field-input,
 .field-amount [data-slot="input"].amount-field-input {
-  height: 100%;
-  min-width: 6.5rem;
-  width: 7.5rem;
   padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--ink-12);
   font-family: var(--mono);
-  font-size: var(--text-field);
   font-variant-numeric: tabular-nums;
 }
 
@@ -429,7 +372,6 @@ button:disabled {
 .period-toggle-group [data-slot="toggle-group-item"] {
   border-radius: 999px !important;
   border: 0 !important;
-  min-width: 0;
   padding: 0 10px;
 }
 
@@ -507,7 +449,6 @@ button:disabled {
   gap: 0.85rem;
   margin: 0 0 2rem;
   padding: 0;
-  list-style: none;
   border-top: 0;
 }
 
@@ -521,12 +462,6 @@ button:disabled {
   border: 0;
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-card);
-}
-
-.league-col:last-child,
-.league-col + .league-col {
-  padding: 1.15rem 1.25rem 1.25rem;
-  border-right: 0;
 }
 
 .league-tick {
@@ -580,19 +515,11 @@ button:disabled {
   }
 }
 
-.league-name {
-  font-size: var(--text-title);
-  line-height: var(--leading-title);
-  font-weight: var(--font-weight-ui);
-  color: var(--ink-12);
-}
-
 .league-col.is-ref .league-name {
   color: var(--ink-11);
 }
 
 .league-rate {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-figure);
   line-height: var(--leading-figure);
@@ -606,7 +533,6 @@ button:disabled {
 }
 
 .league-value {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-body);
   line-height: var(--leading-body);
@@ -645,7 +571,6 @@ button:disabled {
 }
 
 .league-metric dd {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-body);
   line-height: var(--leading-body);
@@ -684,10 +609,7 @@ button:disabled {
 
 .backtest-table,
 .insight-table {
-  width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
 }
 
 .backtest-table th,
@@ -696,7 +618,6 @@ button:disabled {
 .insight-table td {
   padding: 9px 14px;
   border-bottom: var(--hairline) solid var(--line);
-  vertical-align: middle;
 }
 
 .backtest-table tbody tr:last-child td,
@@ -708,9 +629,7 @@ button:disabled {
 .insight-table th {
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-weight: var(--font-weight-ui);
   letter-spacing: 0;
-  color: var(--ink-12);
   background: var(--raised);
   white-space: nowrap;
 }
@@ -723,16 +642,11 @@ button:disabled {
 .backtest-table td:not(:first-child),
 .backtest-table th:not(:first-child),
 .insight-table td.text-right {
-  font-family: var(--sans);
   font-size: var(--text-body);
   line-height: var(--leading-body);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   color: var(--ink-11);
-}
-
-.backtest-table th:not(:first-child) {
-  color: var(--ink-12);
 }
 
 .backtest-table td.num-gain {
@@ -872,7 +786,6 @@ button:disabled {
 }
 
 .rank-year-label {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-body);
   color: var(--ink-11);
@@ -889,7 +802,6 @@ button:disabled {
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  font-family: var(--sans);
   font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
   color: var(--ink-11);
@@ -901,7 +813,6 @@ button:disabled {
 }
 
 .rank-year .ret {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink-11);
 }
@@ -927,11 +838,7 @@ button:disabled {
 }
 
 .basket-count-badge {
-  height: 24px;
   padding: 0 10px;
-  font-family: var(--sans);
-  font-size: var(--text-body);
-  line-height: 24px;
 }
 
 .basket-list-actions {
@@ -941,8 +848,6 @@ button:disabled {
 .basket-list-actions button.basket-create {
   min-height: var(--control-h-compact);
   background: var(--primary-bg);
-  color: var(--primary-fg);
-  box-shadow: var(--shadow-primary);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -954,7 +859,6 @@ button:disabled {
 
 .basket-list-actions button.basket-reset {
   min-height: var(--control-h-compact);
-  color: var(--ink-12);
 }
 
 .basket-list-hint {
@@ -987,10 +891,6 @@ button:disabled {
   border-right: 0;
 }
 
-.basket-card .league-tick {
-  background: var(--ink-5);
-}
-
 .basket-card.is-on .league-tick {
   background: var(--ink-12);
 }
@@ -1003,7 +903,6 @@ button:disabled {
 }
 
 .basket-fund-count {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-meta);
   line-height: var(--leading-meta);
@@ -1011,13 +910,10 @@ button:disabled {
 }
 
 button.basket-check {
-  width: 18px;
-  height: 18px;
   min-height: 18px;
   margin-top: 3px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-1);
   box-shadow: inset 0 0 0 1.5px var(--ink-6);
@@ -1025,7 +921,6 @@ button.basket-check {
 
 button.basket-check[data-state="checked"] {
   background: var(--ink-12);
-  color: var(--ink-1);
   box-shadow: none;
 }
 
@@ -1070,7 +965,6 @@ button.basket-check[data-state="checked"] {
 }
 
 .alloc-pct {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-body);
   line-height: var(--leading-body);
@@ -1097,13 +991,7 @@ button.basket-check[data-state="checked"] {
 
 .basket-actions button {
   min-height: var(--control-h-pill);
-  height: var(--control-h-pill);
   padding: 0 8px;
-  border-radius: var(--radius-control);
-  font-size: var(--text-body);
-  color: var(--ink-11);
-  background: transparent;
-  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1145,7 +1033,6 @@ button.basket-check[data-state="checked"] {
 
 .kpi-value {
   margin-top: 0.2rem;
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-figure);
   line-height: var(--leading-figure);
@@ -1262,12 +1149,6 @@ button.basket-check[data-state="checked"] {
   box-shadow: var(--shadow-card);
 }
 
-.portfolio-chart-head h3 {
-  font-size: var(--text-title);
-  line-height: var(--leading-title);
-  color: var(--ink-12);
-}
-
 .portfolio-chart-head span {
   font-size: var(--text-meta);
   color: var(--ink-10);
@@ -1298,11 +1179,7 @@ button.basket-check[data-state="checked"] {
 }
 
 .portfolio-health-count {
-  height: 24px;
   padding: 0 9px;
-  font-family: var(--sans);
-  font-size: var(--text-meta);
-  line-height: 24px;
 }
 
 .portfolio-health-count.is-clear {
@@ -1359,7 +1236,6 @@ button.basket-check[data-state="checked"] {
 }
 
 .commission-total strong {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-figure);
   line-height: var(--leading-figure);
@@ -1460,10 +1336,6 @@ button.basket-check[data-state="checked"] {
   font-weight: var(--font-weight-ui);
   letter-spacing: var(--tracking-display);
   color: var(--ink-12);
-}
-
-.insights-sheet-title:focus {
-  outline: none;
 }
 
 .insights-sheet-desc {
@@ -1571,7 +1443,6 @@ button.basket-check[data-state="checked"] {
 }
 
 .insight-filings-count {
-  font-family: var(--sans);
   font-size: var(--text-body);
   color: var(--ink-11);
 }
@@ -1643,7 +1514,6 @@ button.basket-check[data-state="checked"] {
   background: var(--control-bg);
   color: var(--ink-11);
   box-shadow: var(--shadow-button);
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-meta);
 }
@@ -1699,32 +1569,18 @@ button.basket-check[data-state="checked"] {
    ============================================================================ */
 
 .basket-editor {
-  width: min(44rem, calc(100% - 2rem));
-  max-width: none;
-  max-height: calc(100dvh - 2rem);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  overflow: visible;
   background: var(--overlay-surface);
   border: 0;
   border-radius: var(--radius-container);
-  box-shadow: var(--shadow-modal);
 }
 
 .basket-editor > .dialog-sheet-body {
-  padding: 0;
-  gap: 0;
-  overflow: hidden;
   border-radius: inherit;
 }
 
 .editor-header {
   flex: none;
-  gap: 4px;
   padding: 20px 44px 16px 20px;
-  text-align: left;
   border-bottom: var(--hairline) solid var(--line);
   background: var(--overlay-surface);
   border-top-left-radius: var(--radius-container);
@@ -1954,7 +1810,6 @@ button.basket-check[data-state="checked"] {
   display: inline-flex;
   gap: 0.35rem;
   align-items: center;
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-body);
   color: var(--ink-11);
@@ -1962,11 +1817,9 @@ button.basket-check[data-state="checked"] {
 
 .weight-input {
   flex: 0 0 4.25rem;
-  height: var(--control-h-compact);
   font-family: var(--mono);
   text-align: right;
   padding: 0 8px;
-  color: var(--ink-12);
 }
 
 .editor-delete {
@@ -1981,13 +1834,7 @@ button.basket-check[data-state="checked"] {
 }
 
 .editor-footer {
-  display: flex;
   flex: none;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
   border-top: var(--hairline) solid var(--line);
   padding: 12px 20px;
   background: var(--overlay-surface);
@@ -2005,7 +1852,6 @@ button.basket-check[data-state="checked"] {
 }
 
 .editor-total strong {
-  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-title);
   font-weight: var(--font-weight-ui);
@@ -2077,14 +1923,6 @@ button.basket-check[data-state="checked"] {
   border-radius: var(--radius-control);
   background: var(--ink-3);
   font-size: var(--text-body);
-}
-
-.manual-kind.tactile-segmented {
-  border: 0;
-}
-
-.manual-kind.tactile-segmented button + button {
-  border-left: 0;
 }
 
 .nav-autofill-row {
@@ -2236,22 +2074,13 @@ button.basket-check[data-state="checked"] {
     width: 100%;
   }
 
-  .field.field-amount input.amount-field-input,
-  .field-amount [data-slot="input"].amount-field-input {
-    width: 100%;
-  }
-
   .period-toggle-group {
     margin-left: 0;
-    width: 100%;
     overflow-x: auto;
-    justify-content: space-between;
   }
 
   .period-toggle-group [data-slot="toggle-group-item"] {
-    flex: 1 1 auto;
     padding: 0 5px;
-    font-size: 12px;
   }
 
   .league {
@@ -2276,13 +2105,6 @@ button.basket-check[data-state="checked"] {
     gap: 0.5rem;
   }
 
-  .basket-list-actions > button,
-  .portfolio-header-actions > button {
-    width: 100%;
-    height: var(--control-h);
-    justify-content: center;
-  }
-
   /* Dialogs become bottom sheets under 768px */
   .dialog-content,
   .basket-editor {
@@ -2296,7 +2118,6 @@ button.basket-check[data-state="checked"] {
     translate: none;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
     border-top: var(--hairline) solid var(--line);
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
     overflow: visible !important;
   }
 
@@ -2306,10 +2127,6 @@ button.basket-check[data-state="checked"] {
     touch-action: pan-y pinch-zoom;
     border-top-left-radius: calc(var(--radius-sheet) - 0.5px);
     border-top-right-radius: calc(var(--radius-sheet) - 0.5px);
-  }
-
-  .basket-editor > .dialog-sheet-body {
-    overflow: hidden;
   }
 
   .dialog-content::after {
@@ -2342,8 +2159,6 @@ button.basket-check[data-state="checked"] {
     translate: -50% 0;
     display: grid;
     place-items: center;
-    width: 88px;
-    height: 44px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -2360,8 +2175,6 @@ button.basket-check[data-state="checked"] {
 
   .dialog-sheet-pill {
     display: block;
-    width: 36px;
-    height: 5px;
     border-radius: 999px;
     background: #ffffff;
     box-shadow:
@@ -2386,8 +2199,6 @@ button.basket-check[data-state="checked"] {
 
   .editor-footer {
     padding: 12px 20px max(20px, calc(12px + env(safe-area-inset-bottom)));
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .editor-footer .modal-actions,
@@ -2396,13 +2207,6 @@ button.basket-check[data-state="checked"] {
     flex-direction: column-reverse;
     align-items: stretch;
     gap: 8px;
-  }
-
-  .editor-footer .modal-actions > button,
-  .dialog-footer-band > button {
-    width: 100%;
-    height: var(--control-h);
-    justify-content: center;
   }
 
   .editor-identity {

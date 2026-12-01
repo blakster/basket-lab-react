@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime
 from typing import Any
@@ -18,13 +19,9 @@ _FIELD_MCAP = "market_cap_bucket"
 _TREPS_TOKENS = ("treps", "tri-party", "cblo", "reverse repo")
 _CASH_TOKENS = ("cash margin", "cash")
 _AS_OF_PATTERNS = (
-    "Portfolio as on %b %d,%Y",
     "Portfolio as on %b %d, %Y",
-    "Portfolio as on %B %d,%Y",
     "Portfolio as on %B %d, %Y",
-    "as on %b %d,%Y",
     "as on %b %d, %Y",
-    "as on %B %d,%Y",
     "as on %B %d, %Y",
 )
 
@@ -36,90 +33,138 @@ def sheet_to_csv_rows(ws) -> list[dict[str, Any]] | None:
     Maps Name / ISIN / Industry / rating / ``% to NAV``. Returns ``None`` if
     those headers are not found (caller marks the file failed).
     """
-    header = _find_header(ws)
-    if header is None:
-        return None
-    header_idx, mapping = header
-    scheme_name = _scheme_name_from_sheet(ws, header_idx)
+    rows, _metrics = scan_sheet_rows_metrics(ws)
+    return rows
 
+
+def scan_sheet_rows_metrics(ws) -> tuple[list[dict[str, Any]] | None, dict[str, Any]]:
+    metrics: dict[str, Any] = {"as_of": None, "aum_cr": None, "turnover": None}
+    header: tuple[int, dict[int, str]] | None = None
     rows: list[dict[str, Any]] = []
-    for row in ws.iter_rows(min_row=header_idx + 1, values_only=True):
-        if row is None or all(_is_blank(c) for c in row):
+    scheme_text = ""
+
+    for row_index, row in enumerate(ws.iter_rows(values_only=True), start=1):
+        if row is None:
+            continue
+        _metrics_from_row(row, metrics)
+        if header is None:
+            texts = [_cell_text(c) for c in row]
+            mapping = _map_headers(texts) if _is_header_row(texts) else {}
+            if _FIELD_ISIN in mapping.values() and _FIELD_WEIGHT in mapping.values():
+                header = (row_index, mapping)
+                continue
+            scheme_text = _scheme_text_from_row(row, scheme_text)
             continue
         rec: dict[str, Any] = {}
-        for col_idx, key in mapping.items():
+        for col_idx, key in header[1].items():
             val = row[col_idx] if col_idx < len(row) else None
             rec[key] = _coerce(key, val)
         _apply_cash_asset_class(rec)
         if _is_section_row(rec):
             continue
         if _row_has_payload(rec):
-            if scheme_name:
-                rec.setdefault("scheme_name", scheme_name)
             rows.append(rec)
+
+    if header is None:
+        return None, metrics
+    scheme_name = scheme_text.split("(")[0].strip() if scheme_text else None
+    if scheme_name:
+        for rec in rows:
+            rec.setdefault("scheme_name", scheme_name)
     _normalize_weight_units(rows)
     rows = [r for r in rows if _keep_holding(r)]
     title = (getattr(ws, "title", None) or "").strip()
     if title and title.lower() not in {"sheet", "sheet1"}:
         for rec in rows:
             rec.setdefault("scheme_name", title)
-    return rows
+    return rows, metrics
 
 
 def extract_sheet_metrics(ws) -> dict[str, Any]:
     """Extract as_of, AUM (₹ cr), and turnover from free-text sheet cells."""
-    as_of: str | None = None
-    aum_cr: float | None = None
-    turnover: float | None = None
+    return scan_sheet_rows_metrics(ws)[1]
 
-    for row in ws.iter_rows(values_only=True):
-        if row is None:
-            continue
-        cells = list(row)
-        nonempty = [_cell_text(c) for c in cells if _cell_text(c)]
-        label = nonempty[0].lower() if nonempty else ""
 
-        if aum_cr is None and label == "total net assets":
-            for cell in cells:
-                num = _as_number(cell)
-                if num is not None and num >= 1000:
-                    aum_cr = num / 100.0
-                    break
+def rows_and_metrics_from_excel(path) -> tuple[list[dict], dict[str, Any]]:
+    from openpyxl import load_workbook
 
-        for cell in cells:
-            text = _cell_text(cell)
-            if not text:
+    wb = load_workbook(path, data_only=True, read_only=True)
+    try:
+        index = _sheet_index_names(wb)
+        metrics: dict[str, Any] = {"as_of": None, "aum_cr": None, "turnover": None}
+        merged: list[dict] = []
+        for ws in wb.worksheets:
+            rows, extra = scan_sheet_rows_metrics(ws)
+            for key in metrics:
+                if extra.get(key) is not None:
+                    metrics[key] = extra[key]
+            if not rows:
                 continue
-            if as_of is None:
-                parsed = _parse_as_of(text)
-                if parsed:
-                    as_of = parsed
-            if turnover is None and "portfolio turnover" in text.lower():
-                # Prefer a float from later cells in the same row (e.g. "0.26 times").
-                for later in cells:
-                    later_text = _cell_text(later)
-                    if later_text and later is not cell:
-                        found = _first_float(later_text)
-                        if found is not None:
-                            turnover = found
-                            break
-                if turnover is None:
-                    turnover = _first_float(text)
-
-    return {"as_of": as_of, "aum_cr": aum_cr, "turnover": turnover}
+            mapped = index.get((ws.title or "").strip())
+            if mapped:
+                for rec in rows:
+                    rec["scheme_name"] = mapped
+            merged.extend(rows)
+        return merged, metrics
+    finally:
+        wb.close()
 
 
-def _find_header(ws) -> tuple[int, dict[int, str]] | None:
-    for idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
-        if row is None:
+def _sheet_index_names(wb) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for ws in wb.worksheets:
+        title = (ws.title or "").strip().lower()
+        if title not in {"index", "contents", "index sheet"}:
             continue
-        texts = [_cell_text(c) for c in row]
-        if not _is_header_row(texts):
+        for row in ws.iter_rows(values_only=True):
+            if not row or row[0] is None:
+                continue
+            code = str(row[0]).strip()
+            cells = (str(cell) for cell in row[1:] if cell)
+            name = next((cell.split("(")[0].strip() for cell in cells if cell.strip()), "")
+            if code and name:
+                out[code] = name
+        break
+    return out
+
+
+def _metrics_from_row(cells, metrics: dict[str, Any]) -> None:
+    nonempty = [_cell_text(c) for c in cells if _cell_text(c)]
+    label = nonempty[0].lower() if nonempty else ""
+
+    if metrics["aum_cr"] is None and label == "total net assets":
+        for cell in cells:
+            num = _as_number(cell)
+            if num is not None and num >= 1000:
+                metrics["aum_cr"] = num / 100.0
+                break
+
+    for cell in cells:
+        text = _cell_text(cell)
+        if not text:
             continue
-        mapping = _map_headers(texts)
-        if _FIELD_ISIN in mapping.values() and _FIELD_WEIGHT in mapping.values():
-            return idx, mapping
-    return None
+        if metrics["as_of"] is None:
+            parsed = _parse_as_of(text)
+            if parsed:
+                metrics["as_of"] = parsed
+        if metrics["turnover"] is None and "portfolio turnover" in text.lower():
+            for later in cells:
+                later_text = _cell_text(later)
+                if later_text and later is not cell:
+                    found = _first_float(later_text)
+                    if found is not None:
+                        metrics["turnover"] = found
+                        break
+            if metrics["turnover"] is None:
+                metrics["turnover"] = _first_float(text)
+
+
+def _scheme_text_from_row(row, best: str) -> str:
+    for cell in row:
+        text = _cell_text(cell)
+        if len(text) > len(best) and "fund" in text.lower():
+            best = text
+    return best
 
 
 def _is_header_row(texts: list[str]) -> bool:
@@ -185,28 +230,18 @@ def _as_weight(val: Any) -> float | None:
     if isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
-        return float(val)
+        number = float(val)
+        return number if math.isfinite(number) else None
     text = str(val).strip().replace("%", "").replace(",", "")
     if not text:
         return None
     try:
-        return float(text)
+        number = float(text)
     except ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
-def _scheme_name_from_sheet(ws, header_idx: int) -> str | None:
-    best = ""
-    for i, row in enumerate(ws.iter_rows(max_row=header_idx, values_only=True), start=1):
-        if i >= header_idx:
-            break
-        for cell in row or ():
-            text = _cell_text(cell)
-            if len(text) > len(best) and "fund" in text.lower():
-                best = text
-    if not best:
-        return None
-    return best.split("(")[0].strip()
 
 
 def _is_section_row(rec: dict[str, Any]) -> bool:
@@ -278,10 +313,7 @@ def _first_float(text: str) -> float | None:
     match = re.search(r"[-+]?\d*\.?\d+", text.replace(",", ""))
     if not match:
         return None
-    try:
-        return float(match.group(0))
-    except ValueError:
-        return None
+    return float(match.group(0))
 
 
 def _valid_isin(val: Any) -> bool:

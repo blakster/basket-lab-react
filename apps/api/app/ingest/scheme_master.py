@@ -21,8 +21,18 @@ def month_end(month: str) -> str:
     return f"{year:04d}-{mon:02d}-{day:02d}"
 
 
+_NORM_RE = re.compile(r"[^a-z0-9]+")
+_PLAN_SUFFIX_RE = re.compile(r"\b(?:direct|regular)\s+plan\b")
+_BRACKETED_PLAN_RE = re.compile(r"(?:^|[-–—(])\s*(?:direct|regular|plan)\s*(?=$|[-–—)])")
+_OPTION_WORDS = frozenset({
+    "plan", "growth", "idcw", "dividend", "income", "bonus", "option",
+    "monthly", "weekly", "daily", "quarterly", "semi", "half", "yearly",
+    "annual", "annually", "payout", "reinvestment", "institutional", "retail",
+})
+
+
 def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+    return _NORM_RE.sub(" ", (text or "").lower()).strip()
 
 
 @dataclass(frozen=True)
@@ -46,6 +56,10 @@ class SchemeMaster:
         self._by_isin: dict[str, list[str]] = {}
         self._by_name: dict[str, list[SchemeRow]] = {}
         self._direct_candidates: dict[tuple[str, str], list[SchemeRow]] = {}
+        self._lookup_cache: dict[tuple[str | None, str | None], str | None] = {}
+        self._isin_cache: dict[tuple[str, str | None], str | None] = {}
+        self._current_isin_cache: dict[tuple[str, str | None], str | None] = {}
+        self._direct_cache: dict[str, SchemeRow | None] = {}
         for row in rows:
             self._by_code[row.scheme_code] = row
             if row.isin:
@@ -115,7 +129,15 @@ class SchemeMaster:
         return self._by_code.get(str(code).strip())
 
     def lookup_isin(self, isin: str, *, scheme_name: str | None = None) -> str | None:
-        hits = self._by_isin.get(isin.strip().upper()) or []
+        key = (isin.strip().upper(), scheme_name)
+        if key in self._isin_cache:
+            return self._isin_cache[key]
+        result = self._lookup_isin_uncached(key[0], scheme_name=scheme_name)
+        _remember(self._isin_cache, key, result)
+        return result
+
+    def _lookup_isin_uncached(self, isin: str, *, scheme_name: str | None = None) -> str | None:
+        hits = self._by_isin.get(isin) or []
         if not hits:
             return None
         if len(hits) == 1 or not scheme_name:
@@ -135,7 +157,15 @@ class SchemeMaster:
         return hits[-1]
 
     def lookup_current_isin(self, isin: str, *, scheme_name: str | None = None) -> str | None:
-        hits = self._by_isin.get(isin.strip().upper()) or []
+        key = (isin.strip().upper(), scheme_name)
+        if key in self._current_isin_cache:
+            return self._current_isin_cache[key]
+        result = self._lookup_current_isin_uncached(key[0], scheme_name=scheme_name)
+        _remember(self._current_isin_cache, key, result)
+        return result
+
+    def _lookup_current_isin_uncached(self, isin: str, *, scheme_name: str | None = None) -> str | None:
+        hits = self._by_isin.get(isin) or []
         if len(hits) > 1:
             rows = [self._by_code[hit] for hit in hits]
             active = [row for row in rows if row.is_active]
@@ -144,6 +174,22 @@ class SchemeMaster:
         return self.lookup_isin(isin, scheme_name=scheme_name)
 
     def lookup(
+        self,
+        *,
+        scheme_isin: str | None = None,
+        scheme_name: str | None = None,
+    ) -> str | None:
+        cache_key = (
+            scheme_isin.strip().upper() if scheme_isin else None,
+            scheme_name,
+        )
+        if cache_key in self._lookup_cache:
+            return self._lookup_cache[cache_key]
+        result = self._lookup_uncached(scheme_isin=scheme_isin, scheme_name=scheme_name)
+        _remember(self._lookup_cache, cache_key, result)
+        return result
+
+    def _lookup_uncached(
         self,
         *,
         scheme_isin: str | None = None,
@@ -171,6 +217,14 @@ class SchemeMaster:
         return _prefer_direct_growth(list(uniq.values())).scheme_code
 
     def direct_counterpart(self, scheme_code: str) -> SchemeRow | None:
+        key = str(scheme_code).strip()
+        if key in self._direct_cache:
+            return self._direct_cache[key]
+        result = self._direct_counterpart_uncached(key)
+        _remember(self._direct_cache, key, result)
+        return result
+
+    def _direct_counterpart_uncached(self, scheme_code: str) -> SchemeRow | None:
         row = self.by_code(scheme_code)
         if row is None or _effective_plan(row) == "direct":
             return None
@@ -185,6 +239,11 @@ class SchemeMaster:
         if len(candidates) != 1:
             return None
         return candidates[0]
+
+
+def _remember(cache: dict, key, value) -> None:
+    if len(cache) < 4096:
+        cache[key] = value
 
 
 def _tokens(text: str) -> list[str]:
@@ -221,35 +280,10 @@ def _effective_option(row: SchemeRow) -> str:
 # option. A word such as Regular inside a fund name (Regular Savings Fund)
 # is part of the fund family and must survive.
 def _family_key(name: str) -> str:
-    text = re.sub(r"\b(?:direct|regular)\s+plan\b", " ", (name or "").lower())
-    text = re.sub(
-        r"(?:^|[-–—(])\s*(?:direct|regular|plan)\s*(?=$|[-–—)])",
-        " ",
-        text,
-    )
+    text = _PLAN_SUFFIX_RE.sub(" ", (name or "").lower())
+    text = _BRACKETED_PLAN_RE.sub(" ", text)
     tokens = _tokens(text)
-    option_words = {
-        "plan",
-        "growth",
-        "idcw",
-        "dividend",
-        "income",
-        "bonus",
-        "option",
-        "monthly",
-        "weekly",
-        "daily",
-        "quarterly",
-        "semi",
-        "half",
-        "yearly",
-        "annual",
-        "annually",
-        "payout",
-        "reinvestment",
-        "institutional",
-        "retail",
-    }
+    option_words = _OPTION_WORDS
     kept = []
     for index, token in enumerate(tokens):
         previous = tokens[index - 1] if index else ""

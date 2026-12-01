@@ -1,5 +1,5 @@
+import json
 import tempfile
-import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,10 +9,10 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app.cas_routes import router as cas_router
-from app.db import connect_db, init_db
-from app.filing_status import filing_statuses
+from app.db import WRITE_LOCK, connect_db, init_db
+from app.filing_status import filing_statuses, serialize_filing_status
 from app.ingest.cas import _IMPORT_LOCK as IMPORT_LOCK
-from app.ingest.ensure import _serialize_status, ensure_filings, scheme_codes_from_body
+from app.ingest.ensure import ensure_filings, scheme_codes_from_body
 from app.ingest.run import resolve_ingest_files, run_ingest
 from app.ingest.scheme_master import SchemeMaster
 from app.ingest.upload import reject_filing, upload_filing
@@ -53,6 +53,27 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(cas_router)
+
+
+def _error_response(status_code: int, error: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": error, "message": message},
+    )
+
+
+async def _json_body(request: Request, *, empty: object = None) -> object:
+    raw = await request.body()
+    if raw == b"" and empty is not None:
+        return empty
+    if not request.headers.get("content-type", "").lower().startswith("application/json"):
+        raise HTTPException(status_code=415, detail="Expected application/json.")
+    if not raw.strip():
+        raise HTTPException(status_code=422, detail="Invalid JSON body.")
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid JSON body.") from exc
 
 
 def _scheme_master(app: FastAPI) -> SchemeMaster:
@@ -97,53 +118,31 @@ def _run_commission_check(app: FastAPI, instrument_ids: object):
             cache_conn.close()
 
 
-@app.post("/api/portfolio/commission-check")
-async def post_portfolio_commission_check(request: Request):
-    if not request.headers.get("content-type", "").lower().startswith("application/json"):
-        raise HTTPException(status_code=415, detail="Expected application/json.")
+async def _threaded_value(func, *args):
     try:
-        body = await request.json()
-    except Exception:
-        body = None
-    instrument_ids = body.get("instrumentIds") if isinstance(body, dict) else None
-    try:
-        return await run_in_threadpool(
-            _run_commission_check,
-            request.app,
-            instrument_ids,
-        )
+        return await run_in_threadpool(func, *args)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/portfolio/commission-check")
+async def post_portfolio_commission_check(request: Request):
+    body = await _json_body(request)
+    instrument_ids = body.get("instrumentIds") if isinstance(body, dict) else None
+    return await _threaded_value(_run_commission_check, request.app, instrument_ids)
 
 
 @app.post("/api/portfolio/health")
 async def post_portfolio_health(request: Request):
-    if not request.headers.get("content-type", "").lower().startswith("application/json"):
-        raise HTTPException(status_code=415, detail="Expected application/json.")
-    try:
-        body = await request.json()
-    except Exception:
-        body = None
-    try:
-        return await run_in_threadpool(
-            _run_portfolio_health,
-            request.app,
-            body,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    body = await _json_body(request)
+    return await _threaded_value(_run_portfolio_health, request.app, body)
 
 
 @app.post("/api/portfolio/transactions")
 async def post_portfolio_transaction(request: Request):
     # application/json forces a CORS preflight cross-origin, which this
     # middleware-less API refuses; text/plain bodies are not accepted.
-    if not request.headers.get("content-type", "").lower().startswith("application/json"):
-        raise HTTPException(status_code=415, detail="Expected application/json.")
-    try:
-        body = await request.json()
-    except Exception:
-        body = None
+    body = await _json_body(request)
     # Shares the import lock so a hand entry cannot slip between a statement
     # row's duplicate check and its write. The lock can be held for a whole
     # CAS parse, so wait for it off the event loop.
@@ -178,24 +177,17 @@ def health():
 
 @app.post("/api/insights")
 async def post_insights(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = None
+    body = await _json_body(request)
     if not isinstance(body, dict) or not isinstance(body.get("baskets"), list):
-        return JSONResponse(
-            status_code=422,
-            content={"error": "bad_request", "message": "baskets required"},
-        )
+        return _error_response(422, "bad_request", "baskets required")
     codes = scheme_codes_from_body(body)
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     statuses = filing_statuses(request.app.state.db, codes, month)
     return compute_insights(request.app.state.db, body, filings_by_code=statuses)
 
 
-# Serialize ingest writers sharing app.state.db so concurrent threadpool
-# requests never interleave delete/insert/commit sequences on the same connection.
-_INGEST_LOCK = threading.Lock()
+# Same lock as CAS and manual writes: they share app.state.db.
+_INGEST_LOCK = WRITE_LOCK
 
 
 def _locked_run_ingest(db, *, month, files, notes, master):
@@ -204,8 +196,10 @@ def _locked_run_ingest(db, *, month, files, notes, master):
 
 
 def _locked_ensure_filings(db, codes, *, incoming):
-    with _INGEST_LOCK:
-        return ensure_filings(db, codes, incoming=incoming)
+    # Foliyo fetches stay outside WRITE_LOCK. ensure_filings takes the lock
+    # only around the shared-connection writes.
+    del incoming
+    return ensure_filings(db, codes)
 
 
 def _locked_upload_filing(db, scheme, path, *, month):
@@ -215,10 +209,7 @@ def _locked_upload_filing(db, scheme, path, *, month):
 
 @app.post("/api/ingest")
 async def post_ingest(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+    body = await _json_body(request, empty={})
     if not isinstance(body, dict):
         body = {}
     month = body.get("month") or datetime.now(timezone.utc).strftime("%Y-%m")
@@ -248,18 +239,12 @@ async def post_ingest(request: Request):
 
 @app.post("/api/ingest/ensure")
 async def post_ingest_ensure(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+    body = await _json_body(request, empty={})
     if not isinstance(body, dict):
         body = {}
     codes = body.get("schemeCodes") or scheme_codes_from_body(body)
     if not isinstance(codes, list):
-        return JSONResponse(
-            status_code=422,
-            content={"error": "bad_request", "message": "schemeCodes required"},
-        )
+        return _error_response(422, "bad_request", "schemeCodes required")
     codes_s = [str(c) for c in codes]
     return await run_in_threadpool(
         _locked_ensure_filings,
@@ -276,15 +261,12 @@ async def post_ingest_upload(request: Request):
     upload = form.get("file")
     month = str(form.get("month") or datetime.now(timezone.utc).strftime("%Y-%m"))
     if not scheme or upload is None or not hasattr(upload, "read"):
-        return JSONResponse(status_code=422, content={"error": "bad_request", "message": "schemeCode and file required"})
+        return _error_response(422, "bad_request", "schemeCode and file required")
     data = await upload.read()
     name = getattr(upload, "filename", "") or "upload.bin"
     message = reject_filing(name, len(data))
     if message:
-        return JSONResponse(
-            status_code=422,
-            content={"error": "bad_request", "message": message},
-        )
+        return _error_response(422, "bad_request", message)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=Path(name).suffix.lower())
     try:
         tmp.write(data)
@@ -297,11 +279,11 @@ async def post_ingest_upload(request: Request):
             month=month,
         )
     except FileNotFoundError as exc:
-        return JSONResponse(status_code=422, content={"error": "parse-failed", "message": str(exc)})
+        return _error_response(422, "parse-failed", str(exc))
     except ValueError as exc:
-        return JSONResponse(status_code=422, content={"error": "bad_request", "message": str(exc)})
+        return _error_response(422, "bad_request", str(exc))
     except Exception:
-        return JSONResponse(status_code=422, content={"error": "parse-failed", "message": "Could not read this filing."})
+        return _error_response(422, "parse-failed", "Could not read this filing.")
     finally:
         Path(tmp.name).unlink(missing_ok=True)
-    return _serialize_status(status)
+    return serialize_filing_status(status)

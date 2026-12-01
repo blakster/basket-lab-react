@@ -21,6 +21,7 @@ import {
 } from "../lib/backtest/performance";
 import { formatInr, formatInrGroup } from "../lib/format";
 import { BasketSwitch, basketSwitchTabId } from "./BasketSwitch";
+import { formatPctValue as formatPct } from "./chartFormat";
 import { resolveRange } from "../lib/resolveSettings";
 import { navsForBasket } from "../lib/series";
 import { runIsStale } from "../lib/runFreshness";
@@ -76,11 +77,6 @@ type Row = {
   result: BacktestResult | null;
   empty: string | null;
 };
-
-function formatPct(n: number): string {
-  return `${n.toFixed(2)}%`;
-}
-
 
 const CELL_METRICS: MetricId[] = ["mdd", "sharpe", "sortino"];
 

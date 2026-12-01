@@ -18,6 +18,14 @@ vi.mock("../lib/api/nav", () => ({
 
 vi.mock("../lib/navCache", () => ({
   isNavCacheFresh: () => false,
+  mergeNavPoints: (a: { date: string; nav: number }[], b: { date: string; nav: number }[]) => {
+    const byDate = new Map<string, number>();
+    for (const point of a) byDate.set(point.date, point.nav);
+    for (const point of b) byDate.set(point.date, point.nav);
+    return [...byDate.entries()]
+      .map(([date, nav]) => ({ date, nav }))
+      .sort((left, right) => left.date.localeCompare(right.date));
+  },
   readNavCacheEntry: (...args: unknown[]) => readNavCacheEntryMock(...args),
   writeNavCache: (...args: unknown[]) => writeNavCacheMock(...args),
 }));
