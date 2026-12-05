@@ -15,7 +15,19 @@ import {
   type OptimizeStrategyKey,
   type OptimizeStrategyResult,
 } from "../lib/api/optimize";
-import { readNavCacheEntry } from "../lib/navCache";
+import {
+  isNavCacheFresh,
+  mergeNavPoints,
+  readNavCacheEntry,
+  writeNavCache,
+  type NavCacheEntry,
+} from "../lib/navCache";
+import {
+  firstIso,
+  lastIso,
+  navSeriesCoversRange,
+  navSeriesOverlapsRange,
+} from "../lib/series";
 import {
   formatMetricPct as formatPct,
   formatMetricRatio as formatFixed,
@@ -30,6 +42,19 @@ const STRATEGY_ORDER: Array<{ key: OptimizeStrategyKey; shortLabel: string }> = 
 
 function sliceRange(points: NavPoint[], startIso: string, endIso: string): NavPoint[] {
   return points.filter((p) => p.date >= startIso && p.date <= endIso);
+}
+
+function candidateCacheUsable(
+  entry: NavCacheEntry,
+  since: string,
+  to: string,
+): boolean {
+  if (!navSeriesCoversRange(entry.points, since, to)) return false;
+  const min = firstIso(entry.points);
+  const max = lastIso(entry.points);
+  const freshSince = since < min ? min : since;
+  const freshTo = to > max ? max : to;
+  return isNavCacheFresh(entry.points, freshSince, freshTo, entry.writtenAt);
 }
 
 function hashNavPoints(points: NavPoint[]): string {
@@ -192,25 +217,39 @@ export function OptimizePanel({
     queryKey: ["optimize-candidate-nav", missingCandidateCodes, startIso, endIso],
     queryFn: async () => {
       const resolved: Record<string, NavPoint[]> = {};
+      const entries = new Map<string, NavCacheEntry | null>();
       const toFetch: string[] = [];
       await Promise.all(
         missingCandidateCodes.map(async (code) => {
           const entry = await readNavCacheEntry(code).catch(() => null);
-          const sliced = entry?.points
-            ? sliceRange(entry.points, startIso, endIso)
-            : [];
-          if (sliced.length >= 2) {
-            resolved[code] = sliced;
-          } else {
-            toFetch.push(code);
+          entries.set(code, entry);
+          if (entry && candidateCacheUsable(entry, startIso, endIso)) {
+            const sliced = sliceRange(entry.points, startIso, endIso);
+            if (sliced.length >= 2) {
+              resolved[code] = sliced;
+              return;
+            }
           }
+          toFetch.push(code);
         }),
       );
       if (toFetch.length > 0) {
         const fetched = await fetchNav(toFetch, startIso, endIso);
-        for (const code of toFetch) {
-          resolved[code] = sliceRange(fetched[code] ?? [], startIso, endIso);
-        }
+        await Promise.all(
+          toFetch.map(async (code) => {
+            const points = fetched[code] ?? [];
+            const prev = entries.get(code);
+            if (points.length > 0) {
+              const merged = mergeNavPoints(prev?.points ?? [], points);
+              await writeNavCache(code, merged).catch(() => {});
+              resolved[code] = sliceRange(merged, startIso, endIso);
+            } else if (prev && navSeriesOverlapsRange(prev.points, startIso, endIso)) {
+              resolved[code] = sliceRange(prev.points, startIso, endIso);
+            } else {
+              resolved[code] = [];
+            }
+          }),
+        );
       }
       return resolved;
     },

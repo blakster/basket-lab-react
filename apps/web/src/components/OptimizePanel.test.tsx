@@ -5,10 +5,11 @@ import type { OptimizeResponse } from "../lib/api/optimize";
 import type { Basket, NavPoint } from "../types";
 import { OptimizePanel } from "./OptimizePanel";
 
-const { postOptimizeMock, fetchNavMock, readNavCacheEntryMock } = vi.hoisted(() => ({
+const { postOptimizeMock, fetchNavMock, readNavCacheEntryMock, writeNavCacheMock } = vi.hoisted(() => ({
   postOptimizeMock: vi.fn(),
   fetchNavMock: vi.fn(),
   readNavCacheEntryMock: vi.fn(),
+  writeNavCacheMock: vi.fn(),
 }));
 
 vi.mock("../lib/api/optimize", async (importOriginal) => {
@@ -32,6 +33,7 @@ vi.mock("../lib/navCache", async (importOriginal) => {
   return {
     ...actual,
     readNavCacheEntry: (...args: unknown[]) => readNavCacheEntryMock(...args),
+    writeNavCache: (...args: unknown[]) => writeNavCacheMock(...args),
   };
 });
 
@@ -64,6 +66,8 @@ describe("OptimizePanel", () => {
     fetchNavMock.mockReset();
     readNavCacheEntryMock.mockReset();
     readNavCacheEntryMock.mockResolvedValue(null);
+    writeNavCacheMock.mockReset();
+    writeNavCacheMock.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -289,6 +293,7 @@ describe("OptimizePanel", () => {
 
     expect(await screen.findByText("Min Volatility")).toBeInTheDocument();
     expect(fetchNavMock).toHaveBeenCalledWith(["122639"], "2024-01-01", "2024-12-31");
+    expect(writeNavCacheMock).toHaveBeenCalledWith("122639", navPts);
     expect(postOptimizeMock).toHaveBeenCalledWith({
       series: { "118741": navPts, "122639": navPts },
       rfAnnual: 0,
@@ -297,5 +302,78 @@ describe("OptimizePanel", () => {
     expect(screen.getAllByText(/Direct Plan/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Regular Plan/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Applying a mix unlocks pinned weights/)).toBeInTheDocument();
+  });
+
+  it("ignores stale or partial candidate cache entries, fetches fresh NAV, and persists merged points", async () => {
+    const partialStalePts: NavPoint[] = [
+      { date: "2024-06-01", nav: 105 },
+      { date: "2024-06-05", nav: 106 },
+    ];
+    readNavCacheEntryMock.mockResolvedValue({
+      points: partialStalePts,
+      writtenAt: 0,
+    });
+    fetchNavMock.mockResolvedValue({ "122639": navPts });
+    postOptimizeMock.mockResolvedValue({
+      alignedDays: 2,
+      startDate: "2024-01-01",
+      endDate: "2024-12-31",
+      rfAnnual: 0,
+      current: null,
+      strategies: {
+        min_volatility: {
+          available: true,
+          label: "Min Volatility",
+          weights: { "118741": 50, "122639": 50 },
+          expectedReturnPct: 12,
+          volatilityPct: 10,
+          sharpe: 1.2,
+          riskContributions: { "118741": 50, "122639": 50 },
+        },
+        max_sharpe: { available: false, label: "Max Sharpe", reason: "Low return" },
+        hrp: {
+          available: true,
+          label: "Risk Parity (HRP)",
+          weights: { "118741": 50, "122639": 50 },
+          expectedReturnPct: 12,
+          volatilityPct: 10,
+          sharpe: 1.2,
+          riskContributions: { "118741": 50, "122639": 50 },
+        },
+      },
+    } satisfies OptimizeResponse);
+
+    const candidateBasket: Basket = {
+      ...twoFundBasket,
+      funds: [
+        { ...twoFundBasket.funds[0]!, weight: 100 },
+        { ...twoFundBasket.funds[1]!, weight: 0 },
+      ],
+    };
+
+    renderPanel(
+      <OptimizePanel
+        basket={candidateBasket}
+        navByCode={{ "118741": navPts }}
+        startIso="2024-01-01"
+        endIso="2024-12-31"
+        rfAnnual={0}
+      />,
+    );
+
+    const expectedMerged: NavPoint[] = [
+      { date: "2024-01-01", nav: 100 },
+      { date: "2024-06-01", nav: 105 },
+      { date: "2024-06-05", nav: 106 },
+      { date: "2024-12-31", nav: 120 },
+    ];
+    expect(await screen.findByText("Min Volatility")).toBeInTheDocument();
+    expect(fetchNavMock).toHaveBeenCalledWith(["122639"], "2024-01-01", "2024-12-31");
+    expect(writeNavCacheMock).toHaveBeenCalledWith("122639", expectedMerged);
+    expect(postOptimizeMock).toHaveBeenCalledWith({
+      series: { "118741": navPts, "122639": expectedMerged },
+      rfAnnual: 0,
+      currentWeights: { "118741": 100, "122639": 0 },
+    });
   });
 });
