@@ -263,7 +263,7 @@ export function BacktestView() {
         amount: settings.amount,
         startIso: range.start,
       }),
-    [results, settings, range.start],
+    [results, settings.mode, settings.amount, range.start],
   );
   const stale = analyzing || runIsStale(results, settings, range.start);
   const hasSeries = results.some((r) => r.series.length >= 2);
@@ -444,7 +444,7 @@ export function BacktestView() {
                   </span>
                   <span className="chart-hint">
                     The path, not the ending rate. {settings.period} window. Drag
-                    to zoom · double-click to reset.
+                    to pan · scroll to zoom · double-click to reset.
                   </span>
                 </figcaption>
                 <GrowthChart results={growthResults} baskets={growthBaskets} />

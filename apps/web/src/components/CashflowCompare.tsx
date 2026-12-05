@@ -26,7 +26,15 @@ import { resolveRange } from "../lib/resolveSettings";
 import { navsForBasket } from "../lib/series";
 import { runIsStale } from "../lib/runFreshness";
 import { useLab } from "../state/LabContext";
-import type { BacktestResult, Basket, NavPoint } from "../types";
+import type { BacktestResult, Basket, NavPoint, RebalanceFreq } from "../types";
+
+const REBALANCE_LABELS: Record<RebalanceFreq, string> = {
+  none: "Buy & hold",
+  annual: "Annual",
+  "semi-annual": "Semi-annual",
+  quarterly: "Quarterly",
+  "drift-5": "±5% drift",
+};
 
 const STEP_UP = 0.1;
 
@@ -113,9 +121,15 @@ export function CashflowCompare() {
     [settings.period, settings.customStart, settings.customEnd],
   );
 
+  const { mode, amount, period, customStart, customEnd, rebalance } = settings;
+  const simSettings = useMemo(
+    () => ({ mode, amount, period, customStart, customEnd, rebalance }),
+    [mode, amount, period, customStart, customEnd, rebalance],
+  );
+
   // navByCode belongs to the last finished run; don't pair it with newer
   // settings while a run is in flight or after the settings moved on.
-  const stale = analyzing || runIsStale(results, settings, range.start);
+  const stale = analyzing || runIsStale(results, simSettings, range.start);
 
   const rows = useMemo((): Row[] => {
     if (!basket) return [];
@@ -126,7 +140,7 @@ export function CashflowCompare() {
           label: "Cashflows",
           note: "",
           result: null,
-          empty: `Recalculating ${settings.mode}…`,
+          empty: `Recalculating ${simSettings.mode}…`,
         },
       ];
     }
@@ -150,7 +164,7 @@ export function CashflowCompare() {
       if ("plan" in scenario.spec) {
         resultsById.set(
           scenario.id,
-          runPlan(basket, navs, settings, range.start, range.end, scenario.spec.plan),
+          runPlan(basket, navs, simSettings, range.start, range.end, scenario.spec.plan),
         );
       }
     }
@@ -183,7 +197,7 @@ export function CashflowCompare() {
           empty: scenario.spec.tooShort,
         };
       }
-      const result = runPlan(basket, navs, settings, range.start, range.end, {
+      const result = runPlan(basket, navs, simSettings, range.start, range.end, {
         kind: "sip",
         stepUp: 0,
         skipStartIso: skip.skipStartIso,
@@ -198,14 +212,14 @@ export function CashflowCompare() {
         empty: result.error === "no-nav" ? "No NAV" : null,
       };
     });
-  }, [basket, navByCode, range.end, range.start, settings, stale]);
+  }, [basket, navByCode, range.end, range.start, simSettings, stale]);
 
   if (!basket) return null;
 
   const rfAnnual = settings.rfAnnual ?? 0;
   const rebalanceTag =
     settings.rebalance && settings.rebalance !== "none"
-      ? ` · ${settings.rebalance} rebalance`
+      ? ` · ${REBALANCE_LABELS[settings.rebalance]} rebalance`
       : "";
 
   return (

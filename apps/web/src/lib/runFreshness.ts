@@ -1,6 +1,6 @@
 import type { BacktestResult, LabSettings } from "../types";
 
-/** True when `results` were computed for a different mode, amount, or start. */
+/** True when `results` were computed for a different mode, amount, start, or rebalance schedule. */
 export function runIsStale(
   results: BacktestResult[],
   settings: LabSettings,

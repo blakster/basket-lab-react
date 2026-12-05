@@ -460,6 +460,33 @@ describe("periodic and drift rebalancing", () => {
     // Rebalancing trims A at the 6m peak (30 -> 15) before A halves, ending higher than buy & hold.
     expect(semi.stats.final).toBeGreaterThan(buyHold.stats.final);
     expect(quarterly.stats.final).toBeGreaterThan(buyHold.stats.final);
+
+    // Build a 24-month series so annual rebalancing triggers across the 1Y anniversary.
+    const twoYearA: NavPoint[] = [];
+    const twoYearB: NavPoint[] = [];
+    const baseDate = new Date("2022-01-01T00:00:00");
+    for (let m = 0; m <= 24; m++) {
+      const d = new Date(baseDate);
+      d.setMonth(d.getMonth() + m);
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const navA = m <= 12 ? 10 * (1 + m / 6) : 30 * (1 - (m - 12) / 24);
+      twoYearA.push({ date: `${y}-${mo}-01`, nav: navA });
+      twoYearB.push({ date: `${y}-${mo}-01`, nav: 10 });
+    }
+    const twoYearSettings: LabSettings = {
+      ...settings,
+      customStart: "2022-01-01",
+      customEnd: "2024-01-01",
+    };
+    const buyHold2Y = backtestBasket(basket, { A: twoYearA, B: twoYearB }, twoYearSettings);
+    const annual = backtestBasket(
+      basket,
+      { A: twoYearA, B: twoYearB },
+      { ...twoYearSettings, rebalance: "annual" },
+    );
+    expect(annual.cashflow?.rebalance).toBe("annual");
+    expect(annual.stats.final).toBeGreaterThan(buyHold2Y.stats.final);
   });
 
   it("triggers drift-5 rebalancing without inventing jumps in daily TWR", () => {

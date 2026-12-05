@@ -73,7 +73,7 @@ export function RiskFreeToggle({
   onChange: (rfAnnual: number) => void;
 }) {
   const active =
-    RF_PRESETS.find((p) => Math.abs(p.rate - value) < 1e-6)?.id ?? RF_PRESETS[0].id;
+    RF_PRESETS.find((p) => Math.abs(p.rate - value) < 1e-6)?.id ?? "";
 
   return (
     <div className="risk-rf-bar">
@@ -183,7 +183,7 @@ export function MonthlyReturnsTable({ twrs }: { twrs: DatedReturn[] }) {
                   {m}
                 </TableHead>
               ))}
-              <TableHead className="text-right">Year</TableHead>
+              <TableHead className="text-right">YTD</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -210,11 +210,11 @@ export function MonthlyReturnsTable({ twrs }: { twrs: DatedReturn[] }) {
                   className={`text-right monthly-ytd ${
                     row.ytd == null
                       ? "num-empty"
-                      : row.ytd > 0
-                        ? "num-gain"
-                        : row.ytd < 0
-                          ? "num-loss"
-                          : ""
+                      : Math.abs(row.ytd) < 0.05
+                        ? ""
+                        : row.ytd > 0
+                          ? "num-gain"
+                          : "num-loss"
                   }`}
                 >
                   {formatSignedMonthPct(row.ytd)}

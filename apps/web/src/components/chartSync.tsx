@@ -62,7 +62,7 @@ export function resolveCssColor(
   }
   const style = getComputedStyle(el);
   for (let hop = 0; hop < 5; hop++) {
-    const match = /^var\(\s*(--[^,\s)]+)\s*(?:,\s*([^)]+))?\)$/.exec(current);
+    const match = /^var\(\s*(--[^,\s)]+)\s*(?:,\s*(.+))?\)$/.exec(current);
     if (!match) return current || fallback;
     const raw = style.getPropertyValue(match[1]!).trim();
     if (raw) {

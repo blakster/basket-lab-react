@@ -8,12 +8,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { fetchNav } from "../lib/api/nav";
 import {
   postOptimize,
   type OptimizeStrategyKey,
   type OptimizeStrategyResult,
 } from "../lib/api/optimize";
+import { readNavCacheEntry } from "../lib/navCache";
 import {
   formatMetricPct as formatPct,
   formatMetricRatio as formatFixed,
@@ -26,17 +28,82 @@ const STRATEGY_ORDER: Array<{ key: OptimizeStrategyKey; shortLabel: string }> = 
   { key: "hrp", shortLabel: "HRP" },
 ];
 
-function shortFundName(name: string): string {
-  const trimmed = name.split(" - ")[0]?.trim() || name.trim();
-  return trimmed.length > 26 ? `${trimmed.slice(0, 25)}…` : trimmed;
+function sliceRange(points: NavPoint[], startIso: string, endIso: string): NavPoint[] {
+  return points.filter((p) => p.date >= startIso && p.date <= endIso);
+}
+
+function hashNavPoints(points: NavPoint[]): string {
+  let h = 0x811c9dc5;
+  for (const p of points) {
+    for (let i = 0; i < p.date.length; i++) {
+      h ^= p.date.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    const navStr = String(p.nav);
+    for (let i = 0; i < navStr.length; i++) {
+      h ^= navStr.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+  }
+  return (h >>> 0).toString(36);
+}
+
+function truncateText(text: string, maxLen: number): string {
+  return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
+}
+
+function baseSchemeName(name: string): string {
+  return name.split(" - ")[0]?.trim() || name.trim();
+}
+
+function buildFundLabels(funds: Basket["funds"]): Map<string, string> {
+  const baseCounts = new Map<string, number>();
+  const fullCounts = new Map<string, number>();
+  for (const f of funds) {
+    const base = baseSchemeName(f.schemeName);
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+    const full = f.schemeName.trim();
+    fullCounts.set(full, (fullCounts.get(full) ?? 0) + 1);
+  }
+  const labels = new Map<string, string>();
+  for (const f of funds) {
+    const base = baseSchemeName(f.schemeName);
+    const full = f.schemeName.trim();
+    let label: string;
+    if ((baseCounts.get(base) ?? 0) > 1) {
+      const parts = full.split(" - ").map((s) => s.trim()).filter(Boolean);
+      const suffix = parts.slice(1).join(" · ");
+      label = suffix
+        ? `${truncateText(base, 20)} · ${truncateText(suffix, 20)}`
+        : truncateText(full, 40);
+    } else {
+      label = truncateText(base, 26);
+    }
+    if ((fullCounts.get(full) ?? 0) > 1) {
+      label = `${label} (${f.schemeCode})`;
+    }
+    labels.set(f.schemeCode, label);
+  }
+  return labels;
+}
+
+function weightsMatchBasket(
+  funds: Basket["funds"],
+  weights: Record<string, number>,
+): boolean {
+  return funds.every(
+    (f) => Math.abs((weights[f.schemeCode] ?? 0) - f.weight) < 0.01,
+  );
 }
 
 function WeightChips({
   funds,
+  labelsByCode,
   weights,
   riskContributions,
 }: {
   funds: Basket["funds"];
+  labelsByCode: Map<string, string>;
   weights: Record<string, number>;
   riskContributions: Record<string, number> | null;
 }) {
@@ -48,7 +115,7 @@ function WeightChips({
         return (
           <li key={fund.schemeCode} className="optimize-weight-chip">
             <span className="optimize-fund-label" title={fund.schemeName}>
-              {shortFundName(fund.schemeName)}
+              {labelsByCode.get(fund.schemeCode) ?? fund.schemeCode}
             </span>
             <span className="optimize-fund-pct">{w.toFixed(1)}%</span>
             {rc != null && (
@@ -84,48 +151,104 @@ export function OptimizePanel({
     weights: Record<string, number>,
   ) => void;
 }) {
-  const [appliedKey, setAppliedKey] = useState<OptimizeStrategyKey | null>(null);
+  const funds = basket.funds;
+  const labelsByCode = useMemo(() => buildFundLabels(funds), [funds]);
+  const hasLockedFunds = funds.some((f) => f.locked);
 
-  const weightedFunds = useMemo(
-    () => basket.funds.filter((f) => f.weight > 0),
-    [basket.funds],
-  );
-
-  const slicedSeries = useMemo(() => {
+  const propSliced = useMemo(() => {
     const out: Record<string, NavPoint[]> = {};
-    for (const fund of weightedFunds) {
-      const raw = navByCode[fund.schemeCode] ?? [];
-      out[fund.schemeCode] = raw.filter(
-        (p) => p.date >= startIso && p.date <= endIso,
+    for (const fund of funds) {
+      out[fund.schemeCode] = sliceRange(
+        navByCode[fund.schemeCode] ?? [],
+        startIso,
+        endIso,
       );
     }
     return out;
-  }, [weightedFunds, navByCode, startIso, endIso]);
+  }, [funds, navByCode, startIso, endIso]);
 
-  const hasEnoughFunds = weightedFunds.length >= 2;
-  const hasAllNav =
+  const weightedFunds = useMemo(
+    () => funds.filter((f) => f.weight > 0),
+    [funds],
+  );
+  const hasEnoughFunds = funds.length >= 2;
+  const hasBaseNav =
     hasEnoughFunds &&
-    weightedFunds.every((f) => (slicedSeries[f.schemeCode]?.length ?? 0) >= 2);
+    (weightedFunds.length > 0
+      ? weightedFunds.every((f) => (propSliced[f.schemeCode]?.length ?? 0) >= 2)
+      : funds.some((f) => (propSliced[f.schemeCode]?.length ?? 0) >= 2));
+
+  const missingCandidateCodes = useMemo(
+    () =>
+      hasBaseNav
+        ? funds
+            .filter((f) => (propSliced[f.schemeCode]?.length ?? 0) < 2)
+            .map((f) => f.schemeCode)
+        : [],
+    [hasBaseNav, funds, propSliced],
+  );
+
+  const candidateNavQuery = useQuery({
+    queryKey: ["optimize-candidate-nav", missingCandidateCodes, startIso, endIso],
+    queryFn: async () => {
+      const resolved: Record<string, NavPoint[]> = {};
+      const toFetch: string[] = [];
+      await Promise.all(
+        missingCandidateCodes.map(async (code) => {
+          const entry = await readNavCacheEntry(code).catch(() => null);
+          const sliced = entry?.points
+            ? sliceRange(entry.points, startIso, endIso)
+            : [];
+          if (sliced.length >= 2) {
+            resolved[code] = sliced;
+          } else {
+            toFetch.push(code);
+          }
+        }),
+      );
+      if (toFetch.length > 0) {
+        const fetched = await fetchNav(toFetch, startIso, endIso);
+        for (const code of toFetch) {
+          resolved[code] = sliceRange(fetched[code] ?? [], startIso, endIso);
+        }
+      }
+      return resolved;
+    },
+    enabled: hasBaseNav && missingCandidateCodes.length > 0,
+    retry: 1,
+    staleTime: 60_000,
+  });
+
+  const slicedSeries = useMemo(() => {
+    const out: Record<string, NavPoint[]> = {};
+    const extra = candidateNavQuery.data;
+    for (const fund of funds) {
+      const fromProp = propSliced[fund.schemeCode] ?? [];
+      out[fund.schemeCode] =
+        fromProp.length >= 2 ? fromProp : (extra?.[fund.schemeCode] ?? fromProp);
+    }
+    return out;
+  }, [funds, propSliced, candidateNavQuery.data]);
+
+  const hasAllNav =
+    hasBaseNav &&
+    funds.every((f) => (slicedSeries[f.schemeCode]?.length ?? 0) >= 2);
 
   const requestSignature = useMemo(
     () =>
-      weightedFunds
+      funds
         .map((f) => {
           const pts = slicedSeries[f.schemeCode] ?? [];
-          const first = pts[0]?.date ?? "";
-          const last = pts.at(-1)?.date ?? "";
-          return `${f.schemeCode}:${f.weight}:${pts.length}:${first}:${last}`;
+          return `${f.schemeCode}:${f.weight}:${pts.length}:${hashNavPoints(pts)}`;
         })
         .join("|"),
-    [weightedFunds, slicedSeries],
+    [funds, slicedSeries],
   );
 
   const currentWeights = useMemo(
     () =>
-      Object.fromEntries(
-        weightedFunds.map((f) => [f.schemeCode, f.weight]),
-      ),
-    [weightedFunds],
+      Object.fromEntries(funds.map((f) => [f.schemeCode, f.weight])),
+    [funds],
   );
 
   const query = useQuery({
@@ -154,10 +277,34 @@ export function OptimizePanel({
     );
   }
 
-  if (!hasAllNav) {
+  if (!hasBaseNav) {
     return (
       <p className="insight-empty">
         Run Compare to load NAV before optimizing weights.
+      </p>
+    );
+  }
+
+  if (missingCandidateCodes.length > 0 && candidateNavQuery.isLoading) {
+    return (
+      <p className="insight-empty" role="status">
+        Loading fund NAV…
+      </p>
+    );
+  }
+
+  if (missingCandidateCodes.length > 0 && candidateNavQuery.isError) {
+    return (
+      <p className="insight-empty" role="status">
+        Could not load candidate fund NAV.
+      </p>
+    );
+  }
+
+  if (!hasAllNav) {
+    return (
+      <p className="insight-empty">
+        Not enough NAV history for all basket funds in this window.
       </p>
     );
   }
@@ -188,6 +335,9 @@ export function OptimizePanel({
       <p className="optimize-meta insight-empty">
         {data.alignedDays} overlapping days ({data.startDate} to {data.endDate}) ·
         rf = {(data.rfAnnual * 100).toFixed(1)}% · Ledoit-Wolf shrinkage
+        {hasLockedFunds && onApplyWeights
+          ? " · Applying a mix unlocks pinned weights"
+          : ""}
       </p>
       <div className="table-scroll surface-raised">
         <Table className="insight-table optimize-table">
@@ -218,7 +368,8 @@ export function OptimizePanel({
                 </TableCell>
                 <TableCell>
                   <WeightChips
-                    funds={weightedFunds}
+                    funds={funds}
+                    labelsByCode={labelsByCode}
                     weights={data.current.weights}
                     riskContributions={data.current.riskContributions}
                   />
@@ -240,6 +391,7 @@ export function OptimizePanel({
                   </TableRow>
                 );
               }
+              const isApplied = weightsMatchBasket(funds, row.weights);
               return (
                 <TableRow key={key}>
                   <TableCell>{row.label}</TableCell>
@@ -254,7 +406,8 @@ export function OptimizePanel({
                   </TableCell>
                   <TableCell>
                     <WeightChips
-                      funds={weightedFunds}
+                      funds={funds}
+                      labelsByCode={labelsByCode}
                       weights={row.weights}
                       riskContributions={row.riskContributions}
                     />
@@ -266,12 +419,14 @@ export function OptimizePanel({
                           type="button"
                           variant="outline"
                           size="xs"
-                          onClick={() => {
-                            onApplyWeights(row.weights);
-                            setAppliedKey(key);
-                          }}
+                          title={
+                            hasLockedFunds
+                              ? "Replaces all fund weights and unlocks pinned funds"
+                              : undefined
+                          }
+                          onClick={() => onApplyWeights(row.weights)}
                         >
-                          {appliedKey === key ? "Applied" : "Apply weights"}
+                          {isApplied ? "Applied" : "Apply weights"}
                         </Button>
                       )}
                       {onCompareStrategy && (

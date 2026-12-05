@@ -50,32 +50,46 @@ const REBALANCE_VALUES = [
   "drift-5",
 ] as const;
 
-function validSettings(value: unknown): value is LabSettings {
-  if (!isRecord(value)) return false;
-  const periods = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"];
+const PERIODS = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"] as const;
+
+function readSettings(value: unknown): LabSettings | null {
+  if (!isRecord(value)) return null;
   const start = value.customStart;
   const end = value.customEnd;
-  const rebalanceOk =
-    value.rebalance === undefined ||
-    (typeof value.rebalance === "string" &&
-      (REBALANCE_VALUES as readonly string[]).includes(value.rebalance));
-  const rfOk =
-    value.rfAnnual === undefined ||
-    (typeof value.rfAnnual === "number" &&
-      Number.isFinite(value.rfAnnual) &&
-      value.rfAnnual >= 0 &&
-      value.rfAnnual <= 0.25);
-  return (
-    (value.mode === "lumpsum" || value.mode === "sip") &&
-    typeof value.amount === "number" &&
-    Number.isFinite(value.amount) &&
-    typeof value.period === "string" &&
-    periods.includes(value.period) &&
-    (start === null || (typeof start === "string" && validIsoDate(start))) &&
-    (end === null || (typeof end === "string" && validIsoDate(end))) &&
-    rebalanceOk &&
-    rfOk
-  );
+  if (
+    (value.mode !== "lumpsum" && value.mode !== "sip") ||
+    typeof value.amount !== "number" ||
+    !Number.isFinite(value.amount) ||
+    typeof value.period !== "string" ||
+    !(PERIODS as readonly string[]).includes(value.period) ||
+    (start !== null && (typeof start !== "string" || !validIsoDate(start))) ||
+    (end !== null && (typeof end !== "string" || !validIsoDate(end)))
+  ) {
+    return null;
+  }
+  const out: LabSettings = {
+    mode: value.mode,
+    amount: value.amount,
+    period: value.period as LabSettings["period"],
+    customStart: start,
+    customEnd: end,
+  };
+  // Drop only invalid optional fields so corrupt rebalance/rfAnnual never resets mode or amount.
+  if (
+    typeof value.rebalance === "string" &&
+    (REBALANCE_VALUES as readonly string[]).includes(value.rebalance)
+  ) {
+    out.rebalance = value.rebalance as LabSettings["rebalance"];
+  }
+  if (
+    typeof value.rfAnnual === "number" &&
+    Number.isFinite(value.rfAnnual) &&
+    value.rfAnnual >= 0 &&
+    value.rfAnnual <= 0.25
+  ) {
+    out.rfAnnual = value.rfAnnual;
+  }
+  return out;
 }
 
 // Absent isin and locked are repaired, not rejected: dropping a basket here
@@ -139,9 +153,7 @@ export function parsePersistedLab(raw: string | null): {
         })
       : [];
     return {
-      settings: validSettings(parsed.settings)
-        ? parsed.settings
-        : fallback.settings,
+      settings: readSettings(parsed.settings) ?? fallback.settings,
       baskets: baskets.length
         ? withFallbackNames(baskets)
         : fallback.baskets,

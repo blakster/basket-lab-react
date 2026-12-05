@@ -209,18 +209,9 @@ function TimeSeriesCanvasChart({
     const row = rowByDateRef.current.get(time);
     if (!row) return null;
     const key = primaryKeyRef.current;
-    if (key) {
-      const primaryVal = row[key];
-      if (typeof primaryVal === "number" && Number.isFinite(primaryVal)) {
-        return primaryVal;
-      }
-    }
-    for (const [k, v] of Object.entries(row)) {
-      if (k !== "date" && typeof v === "number" && Number.isFinite(v)) {
-        return v;
-      }
-    }
-    return null;
+    if (!key) return null;
+    const value = row[key];
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
   }, []);
 
   const priceFormatterRef = useRef(priceFormatter);
@@ -238,7 +229,7 @@ function TimeSeriesCanvasChart({
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: colors.muted,
         fontFamily: colors.fontFamily,
-        fontSize: 11,
+        fontSize: 12,
         attributionLogo: false,
       },
       grid: {
@@ -323,7 +314,7 @@ function TimeSeriesCanvasChart({
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: colors.muted,
         fontFamily: colors.fontFamily,
-        fontSize: 11,
+        fontSize: 12,
         attributionLogo: false,
       },
       grid: {
@@ -507,7 +498,7 @@ function TimeSeriesCanvasChart({
           }
         }}
       />
-      <div className="lab-chart-readout" aria-live="polite">
+      <div className="lab-chart-readout">
         {hoverDate && hoveredRow ? (
           <>
             <span className="lab-chart-readout-date">
@@ -535,7 +526,7 @@ function TimeSeriesCanvasChart({
           </>
         ) : (
           <span className="lab-chart-readout-hint">
-            Hover to inspect · drag to zoom · double-click to reset
+            Hover to inspect · drag to pan · scroll to zoom · double-click to reset
           </span>
         )}
       </div>

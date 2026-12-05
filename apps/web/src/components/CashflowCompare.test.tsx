@@ -164,4 +164,49 @@ describe("CashflowCompare", () => {
     const panel = screen.getByRole("tabpanel");
     expect(panel).toHaveAttribute("aria-labelledby", "cashflow-switch-tab-2");
   });
+
+  it("propagates rebalance frequency to cashflow scenarios and shows friendly note label", () => {
+    const pair: Basket = {
+      id: "pair",
+      name: "Pair",
+      color: "#000",
+      active: true,
+      funds: [
+        { schemeCode: "A", schemeName: "A", isin: null, weight: 50, locked: false },
+        { schemeCode: "B", schemeName: "B", isin: null, weight: 50, locked: false },
+      ],
+    };
+    const navA: NavPoint[] = Array.from({ length: 13 }, (_, m) => {
+      const mo = String((m % 12) + 1).padStart(2, "0");
+      const yr = 2023 + Math.floor(m / 12);
+      return {
+        date: `${yr}-${mo}-01`,
+        nav: m <= 6 ? 10 * (1 + m / 3) : 30 * (1 - (m - 6) / 12),
+      };
+    });
+    const navB: NavPoint[] = navA.map((p) => ({ date: p.date, nav: 10 }));
+
+    labState.baskets = [pair];
+    labState.navByCode = { A: navA, B: navB };
+    labState.settings = {
+      mode: "lumpsum",
+      amount: 1000,
+      period: "Custom",
+      customStart: "2023-01-01",
+      customEnd: "2024-01-01",
+    };
+
+    const { rerender } = render(<CashflowCompare />);
+    const holdLumpsum = screen.getByText("Lumpsum").closest("tr")!.textContent!;
+    const holdSip = screen.getByText("Monthly SIP").closest("tr")!.textContent!;
+
+    labState.settings = { ...labState.settings, rebalance: "drift-5" };
+    rerender(<CashflowCompare />);
+
+    expect(screen.getByText(/±5% drift rebalance/)).toBeInTheDocument();
+    const rebalLumpsum = screen.getByText("Lumpsum").closest("tr")!.textContent!;
+    const rebalSip = screen.getByText("Monthly SIP").closest("tr")!.textContent!;
+    expect(rebalLumpsum).not.toBe(holdLumpsum);
+    expect(rebalSip).not.toBe(holdSip);
+  });
 });

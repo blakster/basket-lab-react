@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GrowthChart } from "./LabCharts";
 import { DrawdownLineChart, GrowthPathChart } from "./LabPlots";
 import {
@@ -10,8 +10,49 @@ import {
 } from "./chartSync";
 import type { BacktestResult, Basket } from "../types";
 
+const { setDataMock, createChartMock } = vi.hoisted(() => {
+  const setData = vi.fn();
+  const seriesApi = {
+    setData,
+    applyOptions: vi.fn(),
+    createPriceLine: vi.fn(() => ({})),
+    removePriceLine: vi.fn(),
+  };
+  const timeScaleApi = {
+    subscribeVisibleTimeRangeChange: vi.fn(),
+    unsubscribeVisibleTimeRangeChange: vi.fn(),
+    setVisibleRange: vi.fn(),
+    fitContent: vi.fn(),
+  };
+  const chartApi = {
+    addSeries: vi.fn(() => seriesApi),
+    removeSeries: vi.fn(),
+    applyOptions: vi.fn(),
+    subscribeCrosshairMove: vi.fn(),
+    unsubscribeCrosshairMove: vi.fn(),
+    setCrosshairPosition: vi.fn(),
+    clearCrosshairPosition: vi.fn(),
+    timeScale: vi.fn(() => timeScaleApi),
+    remove: vi.fn(),
+  };
+  return {
+    setDataMock: setData,
+    createChartMock: vi.fn(() => chartApi),
+  };
+});
+
+vi.mock("lightweight-charts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("lightweight-charts")>();
+  return {
+    ...actual,
+    createChart: createChartMock,
+  };
+});
+
 afterEach(() => {
   cleanup();
+  setDataMock.mockClear();
+  createChartMock.mockClear();
 });
 
 describe("chartSync color and time helpers", () => {
@@ -29,6 +70,9 @@ describe("chartSync color and time helpers", () => {
     try {
       expect(resolveCssColor(el, "var(--outer)", "#000000")).toBe("#123456");
       expect(resolveCssColor(el, "var(--missing)", "#abcdef")).toBe("#abcdef");
+      expect(
+        resolveCssColor(el, "var(--missing, rgb(10, 20, 30))", "#000000"),
+      ).toBe("rgb(10, 20, 30)");
     } finally {
       el.remove();
     }
@@ -81,6 +125,13 @@ describe("LabPlots Lightweight Charts wrappers", () => {
   });
 
   it("keeps full resolution beyond 120 points in GrowthChart", () => {
+    const uaSpy = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Mozilla/5.0");
+    const ctxSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({} as unknown as CanvasRenderingContext2D);
+
     const series = Array.from({ length: 200 }, (_, i) => {
       const d = new Date(Date.UTC(2024, 0, 1 + i));
       return {
@@ -112,7 +163,16 @@ describe("LabPlots Lightweight Charts wrappers", () => {
       },
     ];
 
-    render(<GrowthChart results={results} baskets={baskets} />);
-    expect(screen.getByText(/Core ₹1\.5L/)).toBeInTheDocument();
+    try {
+      render(<GrowthChart results={results} baskets={baskets} />);
+      expect(screen.getByText(/Core ₹1\.5L/)).toBeInTheDocument();
+      expect(createChartMock).toHaveBeenCalledTimes(1);
+      expect(setDataMock).toHaveBeenCalledTimes(1);
+      const passedPoints = setDataMock.mock.calls[0]?.[0] as unknown[];
+      expect(passedPoints).toHaveLength(200);
+    } finally {
+      ctxSpy.mockRestore();
+      uaSpy.mockRestore();
+    }
   });
 });

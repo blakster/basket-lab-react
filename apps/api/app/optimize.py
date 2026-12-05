@@ -3,15 +3,23 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import scipy.cluster.hierarchy as sch
+import scipy.spatial.distance as ssd
+from cvxpy.error import SolverError
 from pypfopt import EfficientFrontier, HRPOpt, expected_returns, risk_models
+from pypfopt.exceptions import OptimizationError
 
 MIN_ALIGNED_DAYS = 60
 MAX_FUNDS = 30
+MAX_POINTS_PER_SERIES = 5000
+MAX_TOTAL_POINTS = 50000
+EXPECTED_SOLVER_ERRORS = (ValueError, OptimizationError, SolverError)
 
 
 def _finite_float(name: str, value: object) -> float:
@@ -19,6 +27,8 @@ def _finite_float(name: str, value: object) -> float:
         raise ValueError(f"{name} must be a number.")
     try:
         num = float(value)  # type: ignore[arg-type]
+    except OverflowError:
+        raise ValueError(f"{name} must be finite.") from None
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be a number.") from None
     if not math.isfinite(num):
@@ -44,6 +54,7 @@ def _parse_series(raw_series: object) -> dict[str, dict[str, float]]:
         raise ValueError(f"At most {MAX_FUNDS} funds can be optimized at once.")
 
     parsed: dict[str, dict[str, float]] = {}
+    total_points = 0
     for raw_code, points in raw_series.items():
         code = str(raw_code).strip()
         if not code:
@@ -52,11 +63,20 @@ def _parse_series(raw_series: object) -> dict[str, dict[str, float]]:
             raise ValueError(f"Duplicate scheme code: {code}.")
         if not isinstance(points, list) or not points:
             raise ValueError(f"NAV history for {code} must be a non-empty list.")
+        if len(points) > MAX_POINTS_PER_SERIES:
+            raise ValueError(
+                f"NAV history for {code} exceeds {MAX_POINTS_PER_SERIES} rows."
+            )
+        total_points += len(points)
+        if total_points > MAX_TOTAL_POINTS:
+            raise ValueError(f"Total NAV rows cannot exceed {MAX_TOTAL_POINTS}.")
         by_date: dict[str, float] = {}
         for point in points:
             if not isinstance(point, dict):
                 raise ValueError(f"Invalid NAV row for {code}.")
             day = _iso_date(point.get("date"))
+            if day in by_date:
+                raise ValueError(f"Duplicate NAV date {day} for {code}.")
             nav = _finite_float(f"nav[{code}]", point.get("nav"))
             if nav <= 0:
                 raise ValueError(f"NAV values for {code} must be greater than zero.")
@@ -122,6 +142,29 @@ def _round_weights_pct(raw: dict[str, float], codes: list[str]) -> dict[str, flo
     return {codes[i]: round(cents[i] / 100.0, 2) for i in range(len(codes))}
 
 
+def _round_signed_pct(raw: dict[str, float], codes: list[str]) -> dict[str, float]:
+    vals = [float(raw.get(c, 0.0)) for c in codes]
+    exact_cents = [v * 100.0 for v in vals]
+    cents = [int(math.floor(x)) for x in exact_cents]
+    target_cents = int(round(sum(exact_cents)))
+    remainder = target_cents - sum(cents)
+    if remainder > 0:
+        order = sorted(
+            range(len(codes)),
+            key=lambda i: (-(exact_cents[i] - cents[i]), i),
+        )
+        for idx in order[: min(len(codes), remainder)]:
+            cents[idx] += 1
+    elif remainder < 0:
+        order = sorted(
+            range(len(codes)),
+            key=lambda i: (exact_cents[i] - cents[i], -i),
+        )
+        for idx in order[: min(len(codes), -remainder)]:
+            cents[idx] -= 1
+    return {codes[i]: round(cents[i] / 100.0, 2) for i in range(len(codes))}
+
+
 def _portfolio_stats(
     weights_pct: dict[str, float],
     codes: list[str],
@@ -141,8 +184,8 @@ def _portfolio_stats(
     risk_contrib: dict[str, float] | None = None
     if var > 1e-12:
         marginal = cov_mat @ w
-        raw_rc = {codes[i]: max(0.0, float(w[i] * marginal[i] / var * 100.0)) for i in range(len(codes))}
-        risk_contrib = _round_weights_pct(raw_rc, codes)
+        raw_rc = {codes[i]: float(w[i] * marginal[i] / var * 100.0) for i in range(len(codes))}
+        risk_contrib = _round_signed_pct(raw_rc, codes)
 
     return {
         "weights": weights_pct,
@@ -155,20 +198,25 @@ def _portfolio_stats(
 
 def _solve_strategy(
     label: str,
-    solver,
+    solver: Callable[[], dict[str, float]],
     codes: list[str],
     mu: pd.Series,
     cov: pd.DataFrame,
     rf_annual: float,
-    unavailable_reason: str,
+    unavailable_reason: str | Callable[[Exception], str],
 ) -> dict[str, Any]:
     try:
         raw = solver()
-        weights_pct = _round_weights_pct({str(k): float(v) for k, v in raw.items()}, codes)
-        stats = _portfolio_stats(weights_pct, codes, mu, cov, rf_annual)
-        return {"available": True, "label": label, **stats}
-    except Exception:
-        return {"available": False, "label": label, "reason": unavailable_reason}
+    except EXPECTED_SOLVER_ERRORS as exc:
+        reason = (
+            unavailable_reason(exc)
+            if callable(unavailable_reason)
+            else unavailable_reason
+        )
+        return {"available": False, "label": label, "reason": reason}
+    weights_pct = _round_weights_pct({str(k): float(v) for k, v in raw.items()}, codes)
+    stats = _portfolio_stats(weights_pct, codes, mu, cov, rf_annual)
+    return {"available": True, "label": label, **stats}
 
 
 def optimize_basket(body: object) -> dict[str, Any]:
@@ -187,8 +235,11 @@ def optimize_basket(body: object) -> dict[str, Any]:
     min_w, max_w = _parse_bounds(body.get("bounds"), len(codes))
     current_weights = _parse_current_weights(body.get("currentWeights"), codes)
 
+    common_start = max(next(iter(s)) for s in parsed_series.values())
+    common_end = min(next(reversed(s)) for s in parsed_series.values())
     df = pd.DataFrame({code: pd.Series(series) for code, series in parsed_series.items()})
-    df = df.sort_index().ffill().dropna()
+    df = df.sort_index().ffill()
+    df = df[(df.index >= common_start) & (df.index <= common_end)].dropna()
     if len(df) < MIN_ALIGNED_DAYS:
         raise ValueError(
             f"Need at least {MIN_ALIGNED_DAYS} overlapping NAV days to optimize."
@@ -211,6 +262,8 @@ def optimize_basket(body: object) -> dict[str, Any]:
         else None
     )
 
+    has_custom_bounds = min_w > 0.0 or max_w < 1.0
+
     def solve_min_vol() -> dict[str, float]:
         ef = EfficientFrontier(mu, cov, weight_bounds=(min_w, max_w))
         ef.min_volatility()
@@ -222,9 +275,23 @@ def optimize_basket(body: object) -> dict[str, Any]:
         return ef.clean_weights(cutoff=1e-4)
 
     def solve_hrp() -> dict[str, float]:
+        # PyPortfolioOpt 1.6 calls scipy.cluster.hierarchy._LINKAGE_METHODS, removed in SciPy 1.18+.
+        corr = risk_models.cov_to_corr(cov).round(6)
+        dist_matrix = np.sqrt(np.clip((1.0 - corr.to_numpy(dtype=float)) / 2.0, 0.0, 1.0))
+        np.fill_diagonal(dist_matrix, 0.0)
+        dist = ssd.squareform(dist_matrix, checks=False)
+        clusters = sch.linkage(dist, method="single")
+        sort_ix = HRPOpt._get_quasi_diag(clusters)
+        ordered_tickers = corr.index[sort_ix].tolist()
         hrp = HRPOpt(cov_matrix=cov)
-        hrp.optimize()
+        raw = HRPOpt._raw_hrp_allocation(cov, ordered_tickers)
+        hrp.set_weights(dict(raw.sort_index()))
         return hrp.clean_weights(cutoff=1e-4)
+
+    def max_sharpe_reason(exc: Exception) -> str:
+        if "risk-free rate" in str(exc).lower() or float(mu.max()) <= rf_annual:
+            return "No fund outperformed the risk-free rate in this window."
+        return "Could not solve maximum-Sharpe portfolio."
 
     strategies = {
         "min_volatility": _solve_strategy(
@@ -243,16 +310,24 @@ def optimize_basket(body: object) -> dict[str, Any]:
             mu,
             cov,
             rf_annual,
-            "No fund outperformed the risk-free rate in this window.",
+            max_sharpe_reason,
         ),
-        "hrp": _solve_strategy(
-            "Risk Parity (HRP)",
-            solve_hrp,
-            codes,
-            mu,
-            cov,
-            rf_annual,
-            "Could not solve hierarchical risk-parity portfolio.",
+        "hrp": (
+            {
+                "available": False,
+                "label": "Risk Parity (HRP)",
+                "reason": "Custom weight bounds are not supported for HRP.",
+            }
+            if has_custom_bounds
+            else _solve_strategy(
+                "Risk Parity (HRP)",
+                solve_hrp,
+                codes,
+                mu,
+                cov,
+                rf_annual,
+                "Could not solve hierarchical risk-parity portfolio.",
+            )
         ),
     }
 

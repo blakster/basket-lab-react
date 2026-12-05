@@ -149,4 +149,52 @@ describe("persisted fund repair", () => {
       },
     ]);
   });
+
+  it("drops only invalid optional rebalance or rfAnnual without resetting core settings", () => {
+    const valid = parsePersistedLab(
+      JSON.stringify({
+        settings: {
+          mode: "sip",
+          amount: 25_000,
+          period: "5Y",
+          customStart: null,
+          customEnd: null,
+          rebalance: "drift-5",
+          rfAnnual: 0.065,
+        },
+        baskets: fallback.baskets,
+      }),
+    );
+    expect(valid.settings).toEqual({
+      mode: "sip",
+      amount: 25_000,
+      period: "5Y",
+      customStart: null,
+      customEnd: null,
+      rebalance: "drift-5",
+      rfAnnual: 0.065,
+    });
+
+    const repaired = parsePersistedLab(
+      JSON.stringify({
+        settings: {
+          mode: "sip",
+          amount: 25_000,
+          period: "5Y",
+          customStart: null,
+          customEnd: null,
+          rebalance: "weekly",
+          rfAnnual: 0.9,
+        },
+        baskets: fallback.baskets,
+      }),
+    );
+    expect(repaired.settings).toEqual({
+      mode: "sip",
+      amount: 25_000,
+      period: "5Y",
+      customStart: null,
+      customEnd: null,
+    });
+  });
 });
