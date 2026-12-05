@@ -17,6 +17,7 @@ from app.ingest.run import resolve_ingest_files, run_ingest
 from app.ingest.scheme_master import SchemeMaster
 from app.ingest.upload import reject_filing, upload_filing
 from app.insights import compute_insights
+from app.optimize import optimize_basket
 from app.portfolio import (
     DuplicateTransaction,
     add_manual_transaction,
@@ -184,6 +185,12 @@ async def post_insights(request: Request):
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     statuses = filing_statuses(request.app.state.db, codes, month)
     return compute_insights(request.app.state.db, body, filings_by_code=statuses)
+
+
+@app.post("/api/optimize")
+async def post_optimize(request: Request):
+    body = await _json_body(request)
+    return await _threaded_value(optimize_basket, body)
 
 
 # Same lock as CAS and manual writes: they share app.state.db.

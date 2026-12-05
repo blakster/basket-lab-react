@@ -49,15 +49,23 @@ import {
 import { resolveRange } from "../lib/resolveSettings";
 import { seriesKey } from "../lib/series";
 import { runIsStale } from "../lib/runFreshness";
-import { inkAlpha } from "../lib/theme";
+import { inkAlpha, nextBasketColor } from "../lib/theme";
 import { scriptScrollBehavior } from "../lib/motion";
 import { useLab } from "../state/LabContext";
 import type { BacktestResult, Basket, LabSettings } from "../types";
 import { MixStripChart } from "./LabPlots";
 import type { MixSeries } from "./chartFormat";
+import type { OptimizeStrategyKey } from "../lib/api/optimize";
 
 import { BasketSwitch, basketSwitchTabId } from "./BasketSwitch";
+import { OptimizePanel } from "./OptimizePanel";
 import { OverlapBlock, PortfolioDesk } from "./PortfolioDesk";
+import {
+  DrawdownEpisodesTable,
+  MonthlyReturnsTable,
+  RiskDiagnosticsStrip,
+  RiskFreeToggle,
+} from "./RiskAnalytics";
 
 const EQUITY_ORDER = ["large", "mid", "small", "unclassified"] as const;
 
@@ -166,12 +174,14 @@ function buildRiskRow(
   basket: Basket | undefined,
   cashflow: CashflowSpec,
   benchTwrs: DatedReturn[] | null,
+  rfAnnual = 0,
 ): RiskRow {
   const twrs = dailyTwrs(result.series, result.cashflow ?? cashflow);
   const ab = benchTwrs && benchTwrs.length >= 2 ? alphaBeta(twrs, benchTwrs) : null;
   const metrics = computeMetrics(result, {
     cashflow: result.cashflow ?? cashflow,
     twrs,
+    rfAnnual,
   });
   return {
     id: result.basketId,
@@ -204,16 +214,22 @@ function riskRowHasContent(row: RiskRow, beesMissing: boolean): boolean {
 }
 
 function useInsightsDesk() {
+  const lab = useLab();
   const {
     baskets,
     setBaskets,
+    setSettings,
+    saveBasket,
+    setWorkspace,
     results,
+    navByCode,
     analyzing,
     reportStatus,
     settings,
     insightsBasketId,
     insightsOpen,
-  } = useLab();
+  } = lab;
+  const rfAnnual = settings.rfAnnual ?? 0;
   const active = useMemo(() => baskets.filter((b) => b.active), [baskets]);
   const focusedId =
     insightsBasketId ??
@@ -315,10 +331,10 @@ function useInsightsDesk() {
     const rows: RiskRow[] = [];
     for (const r of results) {
       if (r.series.length < 2) continue;
-      rows.push(buildRiskRow(r, byId.get(r.basketId), cashflow, benchTwrs));
+      rows.push(buildRiskRow(r, byId.get(r.basketId), cashflow, benchTwrs, rfAnnual));
     }
     return rows;
-  }, [results, baskets, cashflow, benchTwrs]);
+  }, [results, baskets, cashflow, benchTwrs, rfAnnual]);
 
   const corrRows = useMemo(() => {
     const out: { key: string; label: string; value: number }[] = [];
@@ -405,6 +421,7 @@ function useInsightsDesk() {
     beesMissing,
     beesCagr,
     focusedId,
+    focusedBasket,
     insightsCount: insightsBaskets.length,
     focusedInactive: Boolean(focusedBasket && !focusedBasket.active),
     activateFocused:
@@ -419,6 +436,50 @@ function useInsightsDesk() {
     focusedResult,
     runStale,
     mode: settings.mode,
+    rfAnnual,
+    onRfChange: setSettings
+      ? (nextRf: number) =>
+          setSettings((prev) => ({ ...prev, rfAnnual: nextRf }))
+      : null,
+    benchTwrs,
+    navByCode: navByCode ?? {},
+    range,
+    onApplyOptimizedWeights:
+      focusedBasket && saveBasket
+        ? (weights: Record<string, number>) => {
+            saveBasket({
+              ...focusedBasket,
+              funds: focusedBasket.funds.map((f) => ({
+                ...f,
+                weight: weights[f.schemeCode] ?? 0,
+                locked: false,
+              })),
+            });
+          }
+        : undefined,
+    onCompareOptimizedStrategy:
+      focusedBasket && saveBasket
+        ? (
+            shortLabel: string,
+            strategyKey: OptimizeStrategyKey,
+            weights: Record<string, number>,
+          ) => {
+            const id = `opt:${focusedBasket.id}:${strategyKey}`;
+            const existing = baskets.find((b) => b.id === id);
+            const saved = saveBasket({
+              id,
+              name: existing?.name ?? `${focusedBasket.name} · ${shortLabel}`,
+              color: existing?.color ?? nextBasketColor(baskets),
+              active: true,
+              funds: focusedBasket.funds.map((f) => ({
+                ...f,
+                weight: weights[f.schemeCode] ?? 0,
+                locked: false,
+              })),
+            });
+            if (saved) setWorkspace?.("compare");
+          }
+        : undefined,
     fetchingFilings: ensureQuery.isFetching || retryMutation.isPending,
     retryFilings: retryMutation.mutate,
     refetchInsights: refetch,
@@ -447,12 +508,20 @@ function InsightsDesk({
   beesMissing,
   beesCagr,
   focusedId,
+  focusedBasket,
   insightsCount,
   focusedInactive,
   activateFocused,
   focusedResult,
   runStale,
   mode,
+  rfAnnual,
+  onRfChange,
+  benchTwrs,
+  navByCode,
+  range,
+  onApplyOptimizedWeights,
+  onCompareOptimizedStrategy,
   fetchingFilings,
   retryFilings,
   refetchInsights,
@@ -565,12 +634,13 @@ function InsightsDesk({
       "insight-mix",
       "insight-overlap",
       "insight-risk",
+      "insight-optimize",
     ]) {
       const el = root.querySelector(`#${section}`);
       if (el) obs.observe(el);
     }
     return () => obs.disconnect();
-  }, [data, showRisk, showOverlap]);
+  }, [data, showRisk, showOverlap, focusedBasket]);
 
   const focusedName = focusedId ? basketName(focusedId, baskets) : "Insights";
   // The panel is labelled by the focused basket's tab only when that tab is
@@ -606,6 +676,7 @@ function InsightsDesk({
       : []),
     ...(showOverlap ? [{ id: "insight-overlap", label: "Overlap" }] : []),
     ...(showRisk ? [{ id: "insight-risk", label: "Risk" }] : []),
+    ...(focusedBasket ? [{ id: "insight-optimize", label: "Optimize" }] : []),
   ];
 
   return (
@@ -790,10 +861,15 @@ function InsightsDesk({
             )}
             {showRisk && (
               <InsightSection id="insight-risk" title="Risk & skill">
-                <p className="insight-empty">
-                  rf = 0 · vs Nifty BeES. The table is the comparison — numbers,
-                  not a radar.
-                </p>
+                <div className="risk-header-row">
+                  <p className="insight-empty">
+                    rf = {rfAnnual === 0 ? "0" : `${(rfAnnual * 100).toFixed(1)}%`} · vs Nifty BeES. The table is the comparison — numbers,
+                    not a radar.
+                  </p>
+                  {onRfChange && (
+                    <RiskFreeToggle value={rfAnnual} onChange={onRfChange} />
+                  )}
+                </div>
                 <div className="table-scroll surface-raised">
                   <Table className="insight-table risk-table">
                     <TableHeader>
@@ -874,6 +950,30 @@ function InsightsDesk({
                     </Table>
                   </div>
                 )}
+                {!runStale && focusedResult && focusedResult.series.length >= 2 && riskRows[0] && (
+                  <>
+                    <RiskDiagnosticsStrip
+                      series={focusedResult.series}
+                      twrs={riskRows[0].twrs}
+                      benchTwrs={benchTwrs}
+                    />
+                    <MonthlyReturnsTable twrs={riskRows[0].twrs} />
+                    <DrawdownEpisodesTable series={focusedResult.series} />
+                  </>
+                )}
+              </InsightSection>
+            )}
+            {focusedBasket && (
+              <InsightSection id="insight-optimize" title="Optimize">
+                <OptimizePanel
+                  basket={focusedBasket}
+                  navByCode={navByCode}
+                  startIso={range.start}
+                  endIso={range.end}
+                  rfAnnual={rfAnnual}
+                  onApplyWeights={onApplyOptimizedWeights}
+                  onCompareStrategy={onCompareOptimizedStrategy}
+                />
               </InsightSection>
             )}
           </div>

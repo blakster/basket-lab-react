@@ -4,9 +4,16 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useRef, useState } from "react";
 import { formatInrGroup, parseInrInput } from "../lib/format";
 import { useLab } from "../state/LabContext";
-import type { Period } from "../types";
+import type { Period, RebalanceFreq } from "../types";
 
 const PERIODS: Period[] = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"];
+const REBALANCES: { value: RebalanceFreq; label: string }[] = [
+  { value: "none", label: "Buy & hold" },
+  { value: "annual", label: "Annual" },
+  { value: "semi-annual", label: "Semi-annual" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "drift-5", label: "±5% drift" },
+];
 
 function AmountInput() {
   const { settings, setSettings } = useLab();
@@ -120,6 +127,37 @@ export function InvestmentSettings() {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      <div className="settings-rebalance">
+        <span className="settings-rebalance-label" id="rebalance-label">
+          Rebalance
+        </span>
+        <ToggleGroup
+          type="single"
+          value={settings.rebalance ?? "none"}
+          onValueChange={(value) => {
+            if (!value) return;
+            const next = value as RebalanceFreq;
+            if (next === "none") {
+              const { rebalance: _removed, ...rest } = settings;
+              setSettings(rest);
+            } else {
+              setSettings({ ...settings, rebalance: next });
+            }
+          }}
+          aria-labelledby="rebalance-label"
+          className="tactile-segmented rebalance-toggle-group"
+        >
+          {REBALANCES.map((opt) => (
+            <ToggleGroupItem
+              key={opt.value}
+              value={opt.value}
+              className="tactile-segmented-item"
+            >
+              {opt.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
       {settings.period === "Custom" && (
         <div className="custom-dates">
           <label className="field" htmlFor="custom-date-start">

@@ -13,7 +13,8 @@ export function runIsStale(
     return (
       cf.mode !== settings.mode ||
       cf.amount !== settings.amount ||
-      runStart !== start
+      runStart !== start ||
+      (cf.rebalance ?? "none") !== (settings.rebalance ?? "none")
     );
   });
 }

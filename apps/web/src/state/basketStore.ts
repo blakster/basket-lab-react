@@ -42,11 +42,29 @@ function validIsoDate(value: string): boolean {
   );
 }
 
+const REBALANCE_VALUES = [
+  "none",
+  "annual",
+  "semi-annual",
+  "quarterly",
+  "drift-5",
+] as const;
+
 function validSettings(value: unknown): value is LabSettings {
   if (!isRecord(value)) return false;
   const periods = ["3M", "6M", "1Y", "3Y", "5Y", "10Y", "Custom"];
   const start = value.customStart;
   const end = value.customEnd;
+  const rebalanceOk =
+    value.rebalance === undefined ||
+    (typeof value.rebalance === "string" &&
+      (REBALANCE_VALUES as readonly string[]).includes(value.rebalance));
+  const rfOk =
+    value.rfAnnual === undefined ||
+    (typeof value.rfAnnual === "number" &&
+      Number.isFinite(value.rfAnnual) &&
+      value.rfAnnual >= 0 &&
+      value.rfAnnual <= 0.25);
   return (
     (value.mode === "lumpsum" || value.mode === "sip") &&
     typeof value.amount === "number" &&
@@ -54,7 +72,9 @@ function validSettings(value: unknown): value is LabSettings {
     typeof value.period === "string" &&
     periods.includes(value.period) &&
     (start === null || (typeof start === "string" && validIsoDate(start))) &&
-    (end === null || (typeof end === "string" && validIsoDate(end)))
+    (end === null || (typeof end === "string" && validIsoDate(end))) &&
+    rebalanceOk &&
+    rfOk
   );
 }
 

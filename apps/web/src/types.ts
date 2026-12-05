@@ -19,12 +19,21 @@ export type Basket = {
 export type Period =
   | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "Custom";
 
+export type RebalanceFreq =
+  | "none"
+  | "annual"
+  | "semi-annual"
+  | "quarterly"
+  | "drift-5";
+
 export type LabSettings = {
   mode: "lumpsum" | "sip";
   amount: number;
   period: Period;
   customStart: string | null;
   customEnd: string | null;
+  rebalance?: RebalanceFreq;
+  rfAnnual?: number;
 };
 
 export type NavPoint = { date: string; nav: number };
@@ -50,6 +59,7 @@ export type BacktestCashflow = {
   skipStartIso?: string;
   skipEndIso?: string;
   skipEndInclusive?: boolean;
+  rebalance?: RebalanceFreq;
 };
 
 export type BacktestResult = {

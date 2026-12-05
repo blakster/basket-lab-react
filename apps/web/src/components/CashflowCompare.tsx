@@ -88,11 +88,15 @@ function runPlan(
   end: string,
   plan: CashflowPlan,
 ): BacktestResult {
+  const rebal =
+    settings.rebalance && settings.rebalance !== "none"
+      ? settings.rebalance
+      : undefined;
   return backtestPlan(
     basket,
     navs,
     { ...settings, customStart: start, customEnd: end },
-    plan,
+    rebal ? { ...plan, rebalance: rebal } : plan,
   );
 }
 
@@ -198,12 +202,19 @@ export function CashflowCompare() {
 
   if (!basket) return null;
 
+  const rfAnnual = settings.rfAnnual ?? 0;
+  const rebalanceTag =
+    settings.rebalance && settings.rebalance !== "none"
+      ? ` · ${settings.rebalance} rebalance`
+      : "";
+
   return (
     <section className="cashflow-compare" aria-label="Cashflow compare">
       <h3>Same basket, different cashflows</h3>
       <p className="cashflow-compare-note">
         {basket.name} · ₹{formatInrGroup(settings.amount)} ·{" "}
-        {settings.period}. Invested totals differ on purpose.
+        {settings.period}
+        {rebalanceTag}. Invested totals differ on purpose.
       </p>
       {active.length > 1 && (
         <BasketSwitch
@@ -288,7 +299,7 @@ export function CashflowCompare() {
                     <span className="basket-sub">{metricLabel("rate", r)}</span>
                   </TableCell>
                   {CELL_METRICS.map((id) => {
-                    const value = METRICS[id].compute(r, {});
+                    const value = METRICS[id].compute(r, { rfAnnual });
                     return (
                       <TableCell
                         key={id}

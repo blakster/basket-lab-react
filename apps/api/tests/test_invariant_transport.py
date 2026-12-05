@@ -3,6 +3,7 @@ import pytest
 
 JSON_POSTS = [
     ("/api/insights", {"baskets": []}),
+    ("/api/optimize", {"series": {}}),
     ("/api/ingest", {}),
     ("/api/ingest/ensure", {"schemeCodes": []}),
     ("/api/portfolio/health", {"positions": []}),

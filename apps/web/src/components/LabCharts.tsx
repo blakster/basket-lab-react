@@ -36,7 +36,7 @@ function chartable(results: BacktestResult[], baskets: Basket[]) {
       byDate,
     };
   });
-  const dates = downsamplePoints(unionDates(live));
+  const dates = unionDates(live);
   return { keys, dates };
 }
 

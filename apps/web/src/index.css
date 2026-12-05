@@ -425,25 +425,77 @@ button[data-static="true"]:active:not(:disabled) {
   flex-direction: column;
 }
 
+.chart-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.chart-reset-zoom {
+  flex: 0 0 auto;
+}
+
 .chart-hint {
   font-weight: 400;
   letter-spacing: 0;
 }
 
 .lab-plot {
+  position: relative;
   width: 100%;
   height: 280px;
-  overflow: visible;
+  overflow: hidden;
 }
 
-.lab-plot .recharts-responsive-container,
-.lab-plot .recharts-wrapper {
-  overflow: visible;
+.lab-chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  min-height: 1.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
-.lab-plot .recharts-tooltip-wrapper {
-  z-index: 8;
-  pointer-events: none;
+.lab-chart-readout-date {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.lab-chart-readout-hint {
+  color: var(--ink-soft);
+}
+
+.lab-chart-readout-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-chart-readout-items li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lab-chart-readout-items i {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.lab-chart-readout-items strong {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .lab-tooltip-row {
@@ -1717,6 +1769,153 @@ button[data-static="true"]:active:not(:disabled) {
 .insights-nav button:hover:not(:disabled),
 .insights-nav button:active:not(:disabled) {
   background: transparent;
+}
+
+.settings-rebalance {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.45rem;
+  border-top: var(--hairline) solid var(--line);
+}
+
+.settings-rebalance-label,
+.risk-rf-label {
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.rebalance-toggle-group {
+  flex-wrap: wrap;
+}
+
+.risk-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.risk-header-row > .insight-empty {
+  margin: 0;
+}
+
+.risk-rf-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.risk-diagnostics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+}
+
+.risk-diag-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--raised);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-card);
+}
+
+.risk-diag-cell dt {
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  color: var(--ink-soft);
+}
+
+.risk-diag-cell dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.monthly-returns-table th,
+.monthly-returns-table td {
+  padding: 0.42rem 0.45rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.monthly-cell,
+.monthly-ytd {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.monthly-year,
+.monthly-ytd {
+  font-weight: 500;
+}
+
+.drawdown-episodes-table td {
+  white-space: nowrap;
+}
+
+.optimize-meta {
+  margin: 0 0 0.65rem;
+}
+
+.optimize-weights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insight-card .optimize-weight-chip {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--ink-wash-soft);
+  font-size: 0.78rem;
+}
+
+.optimize-fund-label {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.optimize-fund-pct {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.optimize-fund-risk {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.optimize-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
 }
 }
 
