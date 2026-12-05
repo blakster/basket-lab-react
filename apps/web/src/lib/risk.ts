@@ -355,3 +355,261 @@ export function correlation(
   // Cancellation can put a mathematically exact ±1 a few ulp outside the bound.
   return Math.max(-1, Math.min(1, corr));
 }
+
+export const RF_PRESETS = [
+  { id: "0", label: "0%", rate: 0 },
+  { id: "0.065", label: "6.5% T-Bill", rate: 0.065 },
+  { id: "0.07", label: "7.0% G-Sec", rate: 0.07 },
+] as const;
+
+export type DrawdownEpisode = {
+  depth: number;
+  peakDate: string;
+  troughDate: string;
+  recoveryDate: string | null;
+  daysToTrough: number;
+  recoveryDays: number | null;
+  totalDays: number;
+  recovered: boolean;
+};
+
+function daysBetween(fromIso: string, toIso: string): number {
+  const diff = Math.round(
+    (parseIsoDayMs(toIso) - parseIsoDayMs(fromIso)) / 86_400_000,
+  );
+  return Number.isFinite(diff) && diff > 0 ? diff : 0;
+}
+
+/** Worst drawdown episodes ranked deepest-first, including ongoing troughs. */
+export function drawdownEpisodes(
+  series: TimePoint[],
+  limit = 5,
+): DrawdownEpisode[] {
+  if (series.length < 2 || limit < 1) return [];
+  let peakVal = -Infinity;
+  let peakDate = "";
+  let active: {
+    peakDate: string;
+    troughDate: string;
+    depth: number;
+  } | null = null;
+  const episodes: DrawdownEpisode[] = [];
+
+  for (const point of series) {
+    if (!Number.isFinite(point.y) || point.y <= 0) continue;
+    if (peakVal < 0) {
+      peakVal = point.y;
+      peakDate = point.x;
+      continue;
+    }
+    if (point.y >= peakVal) {
+      if (active && active.depth < 0) {
+        episodes.push({
+          depth: active.depth,
+          peakDate: active.peakDate,
+          troughDate: active.troughDate,
+          recoveryDate: point.x,
+          daysToTrough: daysBetween(active.peakDate, active.troughDate),
+          recoveryDays: daysBetween(active.troughDate, point.x),
+          totalDays: daysBetween(active.peakDate, point.x),
+          recovered: true,
+        });
+      }
+      active = null;
+      peakVal = point.y;
+      peakDate = point.x;
+    } else {
+      const dd = ((point.y - peakVal) / peakVal) * 100;
+      if (!active) {
+        active = { peakDate, troughDate: point.x, depth: dd };
+      } else if (dd < active.depth) {
+        active.troughDate = point.x;
+        active.depth = dd;
+      }
+    }
+  }
+
+  if (active && active.depth < 0) {
+    const lastDate = series[series.length - 1]!.x;
+    episodes.push({
+      depth: active.depth,
+      peakDate: active.peakDate,
+      troughDate: active.troughDate,
+      recoveryDate: null,
+      daysToTrough: daysBetween(active.peakDate, active.troughDate),
+      recoveryDays: null,
+      totalDays: daysBetween(active.peakDate, lastDate),
+      recovered: false,
+    });
+  }
+
+  episodes.sort(
+    (a, b) => a.depth - b.depth || a.peakDate.localeCompare(b.peakDate),
+  );
+  return episodes.slice(0, limit);
+}
+
+export type MonthlyReturnRow = {
+  year: number;
+  months: (number | null)[];
+  ytd: number | null;
+};
+
+/** Compounded calendar-month and YTD returns (%) from daily TWRs, newest year first. */
+export function monthlyReturns(twrs: DatedReturn[]): MonthlyReturnRow[] {
+  if (!twrs.length) return [];
+  const byYear = new Map<
+    number,
+    { monthProd: number[]; monthSeen: boolean[]; yearProd: number }
+  >();
+
+  for (const { date, r } of twrs) {
+    if (!Number.isFinite(r) || date.length < 7) continue;
+    const year = Number(date.slice(0, 4));
+    const monthIdx = Number(date.slice(5, 7)) - 1;
+    if (
+      !Number.isInteger(year) ||
+      !Number.isInteger(monthIdx) ||
+      monthIdx < 0 ||
+      monthIdx > 11
+    ) {
+      continue;
+    }
+    let bucket = byYear.get(year);
+    if (!bucket) {
+      bucket = {
+        monthProd: new Array<number>(12).fill(1),
+        monthSeen: new Array<boolean>(12).fill(false),
+        yearProd: 1,
+      };
+      byYear.set(year, bucket);
+    }
+    bucket.monthProd[monthIdx] *= 1 + r;
+    bucket.monthSeen[monthIdx] = true;
+    bucket.yearProd *= 1 + r;
+  }
+
+  return [...byYear.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, bucket]) => ({
+      year,
+      months: bucket.monthProd.map((prod, idx) =>
+        bucket.monthSeen[idx] ? (prod - 1) * 100 : null,
+      ),
+      ytd: bucket.monthSeen.some(Boolean) ? (bucket.yearProd - 1) * 100 : null,
+    }));
+}
+
+export type CaptureRatios = {
+  upCapture: number | null;
+  downCapture: number | null;
+  winRate: number | null;
+  months: number;
+};
+
+function geometricCapture(
+  pairs: Array<{ b: number; m: number }>,
+): number | null {
+  if (!pairs.length) return null;
+  let bProd = 1;
+  let mProd = 1;
+  for (const pair of pairs) {
+    bProd *= 1 + pair.b;
+    mProd *= 1 + pair.m;
+  }
+  if (bProd <= 0 || mProd <= 0) return null;
+  const n = pairs.length;
+  const bMean = Math.pow(bProd, 1 / n) - 1;
+  const mMean = Math.pow(mProd, 1 / n) - 1;
+  if (Math.abs(mMean) < 1e-12) return null;
+  const ratio = (bMean / mMean) * 100;
+  return Number.isFinite(ratio) ? ratio : null;
+}
+
+/** Monthly upside/downside capture (%) and monthly win rate (%) vs benchmark. */
+export function captureRatios(
+  basket: DatedReturn[],
+  bench: DatedReturn[],
+): CaptureRatios | null {
+  if (basket.length < 2 || bench.length < 2) return null;
+  const benchByDate = new Map(bench.map((p) => [p.date, p.r]));
+  const byMonth = new Map<string, { bProd: number; mProd: number }>();
+
+  for (const { date, r } of basket) {
+    const br = benchByDate.get(date);
+    if (br == null || !Number.isFinite(r) || !Number.isFinite(br)) continue;
+    const month = date.slice(0, 7);
+    let bucket = byMonth.get(month);
+    if (!bucket) {
+      bucket = { bProd: 1, mProd: 1 };
+      byMonth.set(month, bucket);
+    }
+    bucket.bProd *= 1 + r;
+    bucket.mProd *= 1 + br;
+  }
+
+  const monthly = [...byMonth.values()].map((entry) => ({
+    b: entry.bProd - 1,
+    m: entry.mProd - 1,
+  }));
+  if (monthly.length < 3) return null;
+
+  const up = monthly.filter((p) => p.m > 0);
+  const down = monthly.filter((p) => p.m < 0);
+  const wins = monthly.filter((p) => p.b > 0).length;
+
+  return {
+    upCapture: geometricCapture(up),
+    downCapture: geometricCapture(down),
+    winRate: (wins / monthly.length) * 100,
+    months: monthly.length,
+  };
+}
+
+export type TailRisk = {
+  var95: number;
+  cvar95: number;
+  bestDay: number;
+  worstDay: number;
+};
+
+/** Historical daily Value at Risk, Expected Shortfall (CVaR), and best/worst day (%). */
+export function tailRisk(twrs: number[], confidence = 0.95): TailRisk | null {
+  const clean = twrs.filter(Number.isFinite);
+  if (clean.length < 20 || confidence <= 0 || confidence >= 1) return null;
+  const sorted = [...clean].sort((a, b) => a - b);
+  const tailCount = Math.max(1, Math.floor((1 - confidence) * sorted.length));
+  const var95 = sorted[tailCount - 1]! * 100;
+  let tailSum = 0;
+  for (let i = 0; i < tailCount; i++) tailSum += sorted[i]!;
+  const cvar95 = (tailSum / tailCount) * 100;
+  const worstDay = sorted[0]! * 100;
+  const bestDay = sorted[sorted.length - 1]! * 100;
+  if (
+    !Number.isFinite(var95) ||
+    !Number.isFinite(cvar95) ||
+    !Number.isFinite(worstDay) ||
+    !Number.isFinite(bestDay)
+  ) {
+    return null;
+  }
+  return { var95, cvar95, bestDay, worstDay };
+}
+
+/** Ulcer Index (%): RMS drawdown from running peak. */
+export function ulcerIndex(series: TimePoint[]): number | null {
+  if (series.length < 2) return null;
+  let peak = -Infinity;
+  let sumSq = 0;
+  let count = 0;
+  for (const point of series) {
+    if (!Number.isFinite(point.y) || point.y <= 0) continue;
+    if (point.y > peak) peak = point.y;
+    const dd = peak > 0 ? ((point.y - peak) / peak) * 100 : 0;
+    sumSq += dd * dd;
+    count += 1;
+  }
+  if (count < 2) return null;
+  const value = Math.sqrt(sumSq / count);
+  return Number.isFinite(value) ? value : null;
+}

@@ -9,6 +9,8 @@ import {
   rollingCagr,
   sharpeFromTwrs,
   sortinoFromTwrs,
+  tailRisk,
+  ulcerIndex,
   volatilityFromTwrs,
   type DatedReturn,
 } from "./risk";
@@ -213,6 +215,47 @@ describe("risk metric invariants", () => {
         }
       }),
       { numRuns: 250 },
+    );
+  });
+
+  it("TESTED-ONLY: tailRisk satisfies worstDay <= cvar95 <= var95 <= bestDay", () => {
+    fc.assert(
+      fc.property(
+        fc.array(returnArb, { minLength: 20, maxLength: 100 }),
+        (rs) => {
+          const actual = tailRisk(rs);
+          expect(actual).not.toBeNull();
+          expect(actual!.worstDay).toBeLessThanOrEqual(actual!.cvar95 + 1e-10);
+          expect(actual!.cvar95).toBeLessThanOrEqual(actual!.var95 + 1e-10);
+          expect(actual!.var95).toBeLessThanOrEqual(actual!.bestDay + 1e-10);
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it("TESTED-ONLY: ulcerIndex is bounded in [0, |mdd|]", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 1, max: 10_000, noNaN: true }), {
+          minLength: 2,
+          maxLength: 60,
+        }),
+        (values) => {
+          const series = values.map((y, idx) => point(isoDay(idx), y));
+          const u = ulcerIndex(series);
+          expect(u).not.toBeNull();
+          let peak = -Infinity;
+          let maxDd = 0;
+          for (const v of values) {
+            if (v > peak) peak = v;
+            maxDd = Math.max(maxDd, ((peak - v) / peak) * 100);
+          }
+          expect(u!).toBeGreaterThanOrEqual(0);
+          expect(u!).toBeLessThanOrEqual(maxDd + 1e-9);
+        },
+      ),
+      { numRuns: 200 },
     );
   });
 });

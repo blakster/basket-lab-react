@@ -3,6 +3,7 @@ import type {
   Basket,
   LabSettings,
   NavPoint,
+  RebalanceFreq,
   TimePoint,
 } from "../../types";
 import { calculateXirr } from "./xirr";
@@ -37,6 +38,17 @@ function noNav(basketId: string): BacktestResult {
   };
 }
 
+function planWithRebalance(
+  mode: "lumpsum" | "sip",
+  rebalance?: RebalanceFreq,
+): CashflowPlan {
+  const rebal = rebalance && rebalance !== "none" ? rebalance : undefined;
+  if (mode === "lumpsum") {
+    return rebal ? { kind: "lumpsum", rebalance: rebal } : { kind: "lumpsum" };
+  }
+  return rebal ? { kind: "sip", stepUp: 0, rebalance: rebal } : { kind: "sip", stepUp: 0 };
+}
+
 export function backtestBasket(
   basket: Basket,
   navs: Record<string, NavPoint[]>,
@@ -46,9 +58,7 @@ export function backtestBasket(
     basket,
     navs,
     settings,
-    settings.mode === "lumpsum"
-      ? { kind: "lumpsum" }
-      : { kind: "sip", stepUp: 0 },
+    planWithRebalance(settings.mode, settings.rebalance),
   );
 }
 
@@ -63,14 +73,12 @@ export function backtestBasketInFrame(
     navs,
     frame,
     settings,
-    settings.mode === "lumpsum"
-      ? { kind: "lumpsum" }
-      : { kind: "sip", stepUp: 0 },
+    planWithRebalance(settings.mode, settings.rebalance),
   );
 }
 
 export type CashflowPlan =
-  | { kind: "lumpsum" }
+  | { kind: "lumpsum"; rebalance?: RebalanceFreq }
   | {
       kind: "sip";
       stepUp: number;
@@ -78,6 +86,7 @@ export type CashflowPlan =
       skipEndIso?: string;
       /** Skip SIPs on `skipEndIso` too (window was clipped to the run's end). */
       skipEndInclusive?: boolean;
+      rebalance?: RebalanceFreq;
     };
 
 export type SkipWindow = {
@@ -264,6 +273,99 @@ function pushValuedPoint(
   series.push({ x: iso, y: value, drawdown: dd });
 }
 
+const DRIFT_BAND = 0.05;
+
+function rebalanceIntervalMonths(rebalance?: RebalanceFreq): number {
+  switch (rebalance) {
+    case "annual":
+      return 12;
+    case "semi-annual":
+      return 6;
+    case "quarterly":
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+function targetSharesOf(funds: Basket["funds"]): number[] {
+  const totalWeight = funds.reduce((sum, f) => sum + f.weight, 0);
+  if (!(totalWeight > 0)) return funds.map(() => 0);
+  return funds.map((f) => f.weight / totalWeight);
+}
+
+type RebalanceState = {
+  freq: RebalanceFreq;
+  intervalMonths: number;
+  startDate: Date;
+  rebalStep: number;
+  nextRebalIso: string | null;
+  shares: number[];
+};
+
+function createRebalanceState(
+  funds: Basket["funds"],
+  startDate: Date,
+  rebalance?: RebalanceFreq,
+): RebalanceState | null {
+  if (!rebalance || rebalance === "none" || funds.length <= 1) return null;
+  const intervalMonths = rebalanceIntervalMonths(rebalance);
+  return {
+    freq: rebalance,
+    intervalMonths,
+    startDate,
+    rebalStep: 1,
+    nextRebalIso:
+      intervalMonths > 0
+        ? formatIsoDay(addMonthsClamped(startDate, intervalMonths))
+        : null,
+    shares: targetSharesOf(funds),
+  };
+}
+
+function maybeRebalanceAt(
+  state: RebalanceState | null,
+  iso: string,
+  index: number,
+  rows: number[][],
+  units: number[],
+): void {
+  if (!state || index < 0) return;
+  let totalValue = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const px = rows[i]![index]!;
+    if (!(px > 0) || !Number.isFinite(px)) return;
+    totalValue += units[i]! * px;
+  }
+  if (!(totalValue > 0) || !Number.isFinite(totalValue)) return;
+
+  let shouldRebalance = false;
+  if (state.intervalMonths > 0 && state.nextRebalIso != null) {
+    if (iso >= state.nextRebalIso) {
+      shouldRebalance = true;
+      while (state.nextRebalIso <= iso) {
+        state.rebalStep += 1;
+        state.nextRebalIso = formatIsoDay(
+          addMonthsClamped(state.startDate, state.rebalStep * state.intervalMonths),
+        );
+      }
+    }
+  } else if (state.freq === "drift-5") {
+    for (let i = 0; i < rows.length; i++) {
+      const actualShare = (units[i]! * rows[i]![index]!) / totalValue;
+      if (Math.abs(actualShare - state.shares[i]!) >= DRIFT_BAND - 1e-12) {
+        shouldRebalance = true;
+        break;
+      }
+    }
+  }
+
+  if (!shouldRebalance) return;
+  for (let i = 0; i < rows.length; i++) {
+    units[i] = (totalValue * state.shares[i]!) / rows[i]![index]!;
+  }
+}
+
 function runLumpsum(
   basket: Basket,
   funds: Basket["funds"],
@@ -273,16 +375,22 @@ function runLumpsum(
   rows: number[][],
   startPrices: number[],
   dateIndices: number[],
+  rebalance?: RebalanceFreq,
 ): BacktestResult {
   const units: number[] = [];
   for (let i = 0; i < rows.length; i++) {
     units.push((settings.amount * funds[i]!.weight) / 100 / startPrices[i]!);
   }
+  const rebal =
+    rebalance && rebalance !== "none" ? rebalance : undefined;
+  const rebalState = createRebalanceState(funds, window.startDate, rebal);
   const series: TimePoint[] = [];
   const state = { peak: 0, mdd: 0 };
   pushValuedPoint(series, window.startIso, startValue(startPrices, units), state);
   for (const index of dateIndices) {
-    pushValuedPoint(series, frame.timeline[index]!, rowValue(rows, units, index), state);
+    const iso = frame.timeline[index]!;
+    pushValuedPoint(series, iso, rowValue(rows, units, index), state);
+    maybeRebalanceAt(rebalState, iso, index, rows, units);
   }
   if (series.length === 0) return noNav(basket.id);
   const final = series.at(-1)?.y ?? 0;
@@ -297,6 +405,7 @@ function runLumpsum(
       amount: settings.amount,
       startIso: window.startIso,
       requestedStartIso: window.requestedStartIso,
+      ...(rebal ? { rebalance: rebal } : {}),
     },
     stats: {
       initial: settings.amount,
@@ -346,6 +455,10 @@ function runSip(
   let nextSipIso = formatIsoDay(window.startDate);
   let sipCount = 0;
 
+  const rebal =
+    plan.rebalance && plan.rebalance !== "none" ? plan.rebalance : undefined;
+  const rebalState = createRebalanceState(funds, window.startDate, rebal);
+
   for (const index of steps) {
     const iso = index < 0 ? window.startIso : frame.timeline[index]!;
     if (iso >= nextSipIso) {
@@ -366,7 +479,10 @@ function runSip(
       nextSipIso = formatIsoDay(addMonthsClamped(window.startDate, sipCount));
     }
     const value = index < 0 ? startValue(startPrices, units) : rowValue(rows, units, index);
-    if (totalInvested > 0) pushValuedPoint(series, iso, value, state);
+    if (totalInvested > 0) {
+      pushValuedPoint(series, iso, value, state);
+      maybeRebalanceAt(rebalState, iso, index, rows, units);
+    }
   }
   if (series.length === 0) return noNav(basket.id);
   const final = series.at(-1)?.y ?? 0;
@@ -383,6 +499,7 @@ function runSip(
       skipStartIso: plan.skipStartIso,
       skipEndIso: plan.skipEndIso,
       skipEndInclusive: plan.skipEndInclusive,
+      ...(rebal ? { rebalance: rebal } : {}),
     },
     stats: {
       initial: totalInvested,
@@ -427,6 +544,7 @@ function runBacktestInFrame(
       rows,
       startPrices,
       dateIndices,
+      plan.rebalance,
     );
   }
   return runSip(

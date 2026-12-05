@@ -1,6 +1,6 @@
 import type { BacktestResult, LabSettings } from "../types";
 
-/** True when `results` were computed for a different mode, amount, or start. */
+/** True when `results` were computed for a different mode, amount, start, or rebalance schedule. */
 export function runIsStale(
   results: BacktestResult[],
   settings: LabSettings,
@@ -13,7 +13,8 @@ export function runIsStale(
     return (
       cf.mode !== settings.mode ||
       cf.amount !== settings.amount ||
-      runStart !== start
+      runStart !== start ||
+      (cf.rebalance ?? "none") !== (settings.rebalance ?? "none")
     );
   });
 }

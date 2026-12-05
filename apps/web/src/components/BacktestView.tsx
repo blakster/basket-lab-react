@@ -20,6 +20,7 @@ import { isWeightBalanced } from "../lib/weights";
 import { useLab } from "../state/LabContext";
 import type { BacktestResult, Basket } from "../types";
 import { CashflowCompare } from "./CashflowCompare";
+import { ChartSyncProvider, useChartSync } from "./chartSync";
 import { formatPctValue as formatPct } from "./chartFormat";
 import { DrawdownChart, GrowthChart, YearlyRankingChart } from "./LabCharts";
 
@@ -60,14 +61,36 @@ function formatAsOf(iso: string): string {
   });
 }
 
+function ChartResetButton() {
+  const sync = useChartSync();
+  if (!sync?.isZoomed) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="xs"
+      className="chart-reset-zoom"
+      onClick={sync.resetZoom}
+    >
+      Reset zoom
+    </Button>
+  );
+}
+
 // Registry metrics shown under each league card after the bespoke vs-BeES cell.
 const LEAGUE_METRICS: MetricId[] = ["mdd", "vol", "sharpe", "sortino"];
 
-function LeagueMetricRows({ result }: { result: BacktestResult }) {
+function LeagueMetricRows({
+  result,
+  rfAnnual,
+}: {
+  result: BacktestResult;
+  rfAnnual: number;
+}) {
   return (
     <>
       {LEAGUE_METRICS.map((id) => {
-        const value = METRICS[id].compute(result, {});
+        const value = METRICS[id].compute(result, { rfAnnual });
         return (
           <div key={id} className="league-metric">
             <dt>{metricLabel(id, result)}</dt>
@@ -211,16 +234,21 @@ function LeadStory({ beesRateById }: { beesRateById: Map<string, number> }) {
 export function BacktestView() {
   const { baskets, results, analyzing, runAnalysis, settings, openInsights } = useLab();
   const prevModeRef = useRef(settings.mode);
+  const prevRebalanceRef = useRef(settings.rebalance ?? "none");
+  const rfAnnual = settings.rfAnnual ?? 0;
 
   useEffect(() => {
     const modeFlipped = prevModeRef.current !== settings.mode;
+    const nextRebal = settings.rebalance ?? "none";
+    const rebalanceFlipped = prevRebalanceRef.current !== nextRebal;
     prevModeRef.current = settings.mode;
-    const delay = modeFlipped ? 0 : DEBOUNCE_MS;
+    prevRebalanceRef.current = nextRebal;
+    const delay = modeFlipped || rebalanceFlipped ? 0 : DEBOUNCE_MS;
     const t = window.setTimeout(() => {
       void runAnalysis();
     }, delay);
     return () => window.clearTimeout(t);
-  }, [runAnalysis, settings.mode]);
+  }, [runAnalysis, settings.mode, settings.rebalance]);
 
   const labels = unionDates(results);
   const range = useMemo(
@@ -235,7 +263,7 @@ export function BacktestView() {
         amount: settings.amount,
         startIso: range.start,
       }),
-    [results, settings, range.start],
+    [results, settings.mode, settings.amount, range.start],
   );
   const stale = analyzing || runIsStale(results, settings, range.start);
   const hasSeries = results.some((r) => r.series.length >= 2);
@@ -381,7 +409,7 @@ export function BacktestView() {
                     {vs == null ? "—" : formatPct(vs)}
                   </dd>
                 </div>
-                <LeagueMetricRows result={r} />
+                <LeagueMetricRows result={r} rfAnnual={rfAnnual} />
               </dl>
             </li>
           );
@@ -398,7 +426,7 @@ export function BacktestView() {
                 <dt>vs BeES</dt>
                 <dd>—</dd>
               </div>
-              <LeagueMetricRows result={beesResult} />
+              <LeagueMetricRows result={beesResult} rfAnnual={rfAnnual} />
             </dl>
           </li>
         ) : null}
@@ -406,26 +434,32 @@ export function BacktestView() {
       {hasSeries && (
         <>
           <CashflowCompare />
-          <div className="backtest-charts">
-            <figure className="backtest-chart surface-raised">
-              <figcaption>
-                Who pulled away from {formatInr(settings.amount)}
-                <span className="chart-hint">
-                  The path, not the ending rate. {settings.period} window.
-                </span>
-              </figcaption>
-              <GrowthChart results={growthResults} baskets={growthBaskets} />
-            </figure>
-            <figure className="backtest-chart backtest-chart--drawdown surface-raised">
-              <figcaption>
-                How far from a peak
-                <span className="chart-hint">
-                  Rust fill is the worst trough in this run. 0% is a new high.
-                </span>
-              </figcaption>
-              <DrawdownChart results={results} baskets={baskets} />
-            </figure>
-          </div>
+          <ChartSyncProvider>
+            <div className="backtest-charts">
+              <figure className="backtest-chart surface-raised">
+                <figcaption>
+                  <span className="chart-caption-row">
+                    <span>Who pulled away from {formatInr(settings.amount)}</span>
+                    <ChartResetButton />
+                  </span>
+                  <span className="chart-hint">
+                    The path, not the ending rate. {settings.period} window. Drag
+                    to pan · scroll to zoom · double-click to reset.
+                  </span>
+                </figcaption>
+                <GrowthChart results={growthResults} baskets={growthBaskets} />
+              </figure>
+              <figure className="backtest-chart backtest-chart--drawdown surface-raised">
+                <figcaption>
+                  How far from a peak
+                  <span className="chart-hint">
+                    Rust fill is the worst trough in this run. 0% is a new high.
+                  </span>
+                </figcaption>
+                <DrawdownChart results={results} baskets={baskets} />
+              </figure>
+            </div>
+          </ChartSyncProvider>
           <p className="source-rule">
             Source: Basket Lab · Data as on {asOf ? formatAsOf(asOf) : "—"} ·
             All figures annualised

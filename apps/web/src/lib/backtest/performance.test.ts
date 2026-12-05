@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { backtestBasket, backtestPlan, cagr, skipYearWindow } from "./performance";
 import { calculateXirr, calculateXirrSafe } from "./xirr";
+import { runIsStale } from "../runFreshness";
 import { NAV_A, NAV_B, NAV_SIP } from "../../test/navFixture";
+import { dailyTwrs } from "../risk";
 import type {
   Basket,
   LabSettings,
@@ -404,5 +406,115 @@ describe("calculateXirr", () => {
       },
     );
     expect(r.stats.cagr).toBeCloseTo(20, 4);
+  });
+});
+
+describe("periodic and drift rebalancing", () => {
+  function divergingPair(): { A: NavPoint[]; B: NavPoint[] } {
+    // 13 monthly dates across 2023-01-01..2024-01-01 plus intermediate 2023-04/07/10 prints.
+    const a: NavPoint[] = [];
+    const b: NavPoint[] = [];
+    const start = new Date("2023-01-01T00:00:00");
+    for (let m = 0; m <= 12; m++) {
+      const d = new Date(start);
+      d.setMonth(d.getMonth() + m);
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const iso = `${y}-${mo}-01`;
+      // Phase 1 (first 6m): A triples, B flat. Phase 2 (next 6m): A drops by half, B stays flat.
+      const navA = m <= 6 ? 10 * (1 + m / 3) : 30 * (1 - (m - 6) / 12);
+      a.push({ date: iso, nav: navA });
+      b.push({ date: iso, nav: 10 });
+    }
+    return { A: a, B: b };
+  }
+
+  it("treats rebalance 'none' identically to omitted and omits rebalance on cashflow", () => {
+    const navs = divergingPair();
+    const raw = backtestBasket(basket, navs, settings);
+    const explicitNone = backtestBasket(basket, navs, { ...settings, rebalance: "none" });
+    expect(explicitNone).toEqual(raw);
+    expect(raw.cashflow).not.toHaveProperty("rebalance");
+    expect(explicitNone.cashflow).not.toHaveProperty("rebalance");
+  });
+
+  it("does not alter a single-fund basket regardless of rebalance frequency", () => {
+    const single: Basket = {
+      ...basket,
+      funds: [{ schemeCode: "A", schemeName: "A", isin: null, weight: 100, locked: false }],
+    };
+    const navs = { A: divergingPair().A };
+    const base = backtestBasket(single, navs, settings);
+    const annual = backtestBasket(single, navs, { ...settings, rebalance: "annual" });
+    expect(annual.stats).toEqual(base.stats);
+    expect(annual.series).toEqual(base.series);
+  });
+
+  it("resets weights on semi-annual / quarterly / annual schedule and improves value-capture on mean reversion", () => {
+    const navs = divergingPair();
+    const buyHold = backtestBasket(basket, navs, settings);
+    const semi = backtestBasket(basket, navs, { ...settings, rebalance: "semi-annual" });
+    const quarterly = backtestBasket(basket, navs, { ...settings, rebalance: "quarterly" });
+    expect(semi.cashflow?.rebalance).toBe("semi-annual");
+    expect(quarterly.cashflow?.rebalance).toBe("quarterly");
+    // Rebalancing trims A at the 6m peak (30 -> 15) before A halves, ending higher than buy & hold.
+    expect(semi.stats.final).toBeGreaterThan(buyHold.stats.final);
+    expect(quarterly.stats.final).toBeGreaterThan(buyHold.stats.final);
+
+    // Build a 24-month series so annual rebalancing triggers across the 1Y anniversary.
+    const twoYearA: NavPoint[] = [];
+    const twoYearB: NavPoint[] = [];
+    const baseDate = new Date("2022-01-01T00:00:00");
+    for (let m = 0; m <= 24; m++) {
+      const d = new Date(baseDate);
+      d.setMonth(d.getMonth() + m);
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const navA = m <= 12 ? 10 * (1 + m / 6) : 30 * (1 - (m - 12) / 24);
+      twoYearA.push({ date: `${y}-${mo}-01`, nav: navA });
+      twoYearB.push({ date: `${y}-${mo}-01`, nav: 10 });
+    }
+    const twoYearSettings: LabSettings = {
+      ...settings,
+      customStart: "2022-01-01",
+      customEnd: "2024-01-01",
+    };
+    const buyHold2Y = backtestBasket(basket, { A: twoYearA, B: twoYearB }, twoYearSettings);
+    const annual = backtestBasket(
+      basket,
+      { A: twoYearA, B: twoYearB },
+      { ...twoYearSettings, rebalance: "annual" },
+    );
+    expect(annual.cashflow?.rebalance).toBe("annual");
+    expect(annual.stats.final).toBeGreaterThan(buyHold2Y.stats.final);
+  });
+
+  it("triggers drift-5 rebalancing without inventing jumps in daily TWR", () => {
+    const navs = divergingPair();
+    const drift = backtestBasket(basket, navs, { ...settings, rebalance: "drift-5" });
+    const buyHold = backtestBasket(basket, navs, settings);
+    expect(drift.cashflow?.rebalance).toBe("drift-5");
+    expect(drift.stats.final).not.toBeCloseTo(buyHold.stats.final, 4);
+
+    // Every daily TWR must reflect market moves only, with zero artificial jump on rebalance.
+    const twrs = dailyTwrs(drift.series, drift.cashflow);
+    expect(twrs).toHaveLength(drift.series.length - 1);
+    for (const point of twrs) {
+      expect(Number.isFinite(point.r)).toBe(true);
+      expect(Math.abs(point.r)).toBeLessThan(0.5);
+    }
+  });
+
+  it("supports rebalancing in SIP mode and flags rebalance mismatches in runIsStale", () => {
+    const navs = divergingPair();
+    const sipBase: LabSettings = { ...settings, mode: "sip", amount: 1000 };
+    const sipHold = backtestBasket(basket, navs, sipBase);
+    const sipQuarterly = backtestBasket(basket, navs, { ...sipBase, rebalance: "quarterly" });
+    expect(sipQuarterly.cashflow?.rebalance).toBe("quarterly");
+    expect(sipQuarterly.stats.final).not.toBeCloseTo(sipHold.stats.final, 2);
+
+    expect(runIsStale([sipHold], { ...sipBase, rebalance: "quarterly" }, "2023-01-01")).toBe(true);
+    expect(runIsStale([sipQuarterly], { ...sipBase, rebalance: "quarterly" }, "2023-01-01")).toBe(false);
+    expect(runIsStale([sipQuarterly], sipBase, "2023-01-01")).toBe(true);
   });
 });

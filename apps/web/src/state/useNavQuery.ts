@@ -60,6 +60,15 @@ export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
   const [run, setRun] = useState<NavRun>(BOOT_NAV_RUN);
   const runIdRef = useRef(0);
 
+  const {
+    mode,
+    amount,
+    period,
+    customStart,
+    customEnd,
+    rebalance,
+  } = settings;
+
   const runAnalysis = useCallback(async () => {
     const runId = ++runIdRef.current;
     setRun((prev) => beginNavRun(prev, runId));
@@ -67,21 +76,20 @@ export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
       if (runId !== runIdRef.current) return;
       setRun(next);
     };
-    const { start, end } = resolveRange(
-      settings.period,
-      settings.customStart,
-      settings.customEnd,
-    );
+    const { start, end } = resolveRange(period, customStart, customEnd);
     if (start > end) {
       finish(finishBadRange(runId));
       return;
     }
     const resolved: LabSettings = {
-      ...settings,
+      mode,
+      amount,
+      period,
       customStart: start,
       customEnd: end,
+      ...(rebalance && rebalance !== "none" ? { rebalance } : {}),
     };
-    if (settings.amount < 100) {
+    if (amount < 100) {
       finish(finishIdle(runId));
       return;
     }
@@ -171,7 +179,7 @@ export function useNavQuery(settings: LabSettings, baskets: Basket[]) {
     } catch {
       finish(finishFailed(runId));
     }
-  }, [settings, baskets]);
+  }, [mode, amount, period, customStart, customEnd, rebalance, baskets]);
 
   return {
     results: navResults(run),
